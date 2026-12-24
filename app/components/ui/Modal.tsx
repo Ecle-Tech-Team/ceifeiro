@@ -5,13 +5,13 @@ import { Trash2, X } from 'lucide-react';
 
 // Modal do sistema visual novo (classes .mx-* em styles/od.css).
 // - Esc e clique fora fecham; a rolagem da página fica travada enquanto está aberto.
-// - sheet: no celular vira uma folha que sobe da parte de baixo (app do Obreiro).
+// - sheet: no celular vira uma folha que sobe da parte de baixo (app do Ceifeiro).
 type ModalProps = {
   open: boolean;
   onClose: () => void;
   title?: React.ReactNode;
   subtitle?: React.ReactNode;
-  size?: 'sm' | 'md' | 'wide';
+  size?: 'sm' | 'md' | 'lg' | 'wide';
   sheet?: boolean;
   as?: 'div' | 'form';
   onSubmit?: (event: React.FormEvent<HTMLFormElement>) => void;
@@ -46,7 +46,7 @@ export function Modal({ open, onClose, title, subtitle, size = 'md', sheet = fal
   if (!open || typeof document === 'undefined') return null;
 
   const Box = as;
-  const className = `mx${size === 'sm' ? ' sm' : size === 'wide' ? ' wide' : ''}`;
+  const className = `mx${size === 'md' ? '' : ` ${size}`}`;
   return createPortal(
     <div className={`mx-ov${sheet ? ' sheet' : ''}`} onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
       <Box
@@ -96,7 +96,7 @@ export function EditRow({ icon: Icon, label, htmlFor, labelId, children }: { ico
   );
 }
 
-// Confirmação (excluir em vermelho; demais em azul).
+// Confirmação (excluir em vermelho; demais na cor da marca).
 export function ConfirmDialog({ open, onCancel, onConfirm, title, message, confirmLabel = 'Excluir', tone = 'danger', icon: Icon = Trash2, busy = false, sheet = false }: {
   open: boolean; onCancel: () => void; onConfirm: () => void; title: string; message: React.ReactNode;
   confirmLabel?: string; tone?: 'danger' | 'info'; icon?: React.ElementType; busy?: boolean; sheet?: boolean;

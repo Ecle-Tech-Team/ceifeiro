@@ -197,7 +197,7 @@ export default function Pedidos() {
         <button type="button" className="btn-add" onClick={novo}><Plus className="i s20" aria-hidden="true" />Novo Pedido</button>
       </div>
       <div className="list-bar">
-        <div className="tabs" role="tablist" aria-label="Filtrar por situação" style={{ background: "#e9edf5" }}>
+        <div className="tabs" role="tablist" aria-label="Filtrar por situação" style={{ background: "#EFEADF" }}>
           {SITUACOES.map(([k, label]) => <button key={k} type="button" role="tab" className={filtro === k ? "on" : ""} aria-selected={filtro === k} onClick={() => setFiltro(k)}>{label} · {contagem[k] || 0}</button>)}
         </div>
         <span className="list-n">{lista.length} {lista.length === 1 ? "pedido" : "pedidos"}</span>

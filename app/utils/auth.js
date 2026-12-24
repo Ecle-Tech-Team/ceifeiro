@@ -7,5 +7,5 @@ export function getUserTipo() {
 
 export function isMatriz() {
   const tipo = getUserTipo();
-  return tipo === "Pastor Matriz" || tipo === "Obreiro Matriz";
+  return tipo === "Pastor Matriz" || tipo === "Ceifeiro Matriz";
 }

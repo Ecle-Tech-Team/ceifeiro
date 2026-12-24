@@ -7,7 +7,7 @@ import 'react-toastify/dist/ReactToastify.css';
 import { ArrowRight } from 'lucide-react';
 
 import { AuthInput, AuthShell, AuthSteps } from '@/app/components/auth/AuthParts';
-import { TermosConteudo } from '@/app/components/auth/Termos';
+import { TERMOS_VERSAO, TermosConteudo } from '@/app/components/auth/Termos';
 import { Modal } from '@/app/components/ui/Modal';
 import { apiMessage } from '@/app/components/ui/PageParts';
 import api from '../../api/api';
@@ -83,7 +83,7 @@ export default function CadastroIgreja() {
     setEnviando(true);
     try {
       const corpo = Object.fromEntries(Object.entries(dados).map(([k, v]) => [k, v.trim()]));
-      const { data } = await api.post('/igreja', corpo);
+      const { data } = await api.post('/igreja', { ...corpo, termos_versao: TERMOS_VERSAO });
       sessionStorage.setItem('igrejaCadastroId', String(data.id_igreja));
       sessionStorage.setItem('igrejaCadastroNome', String(data.nome));
       sessionStorage.setItem('igrejaCadastroToken', String(data.registration_token));
@@ -139,7 +139,7 @@ export default function CadastroIgreja() {
       <Modal open={termos} onClose={() => { if (!enviando) setTermos(false); }} title="Termos de uso" subtitle="Leia antes de continuar o cadastro.">
         <div className="mx-b term">
           <TermosConteudo />
-          <label className="au-check" style={{ marginTop: 16 }}><input type="checkbox" checked={aceito} onChange={(e) => setAceito(e.target.checked)} />Li e concordo com os termos de uso.</label>
+          <label className="au-check" style={{ marginTop: 16 }}><input type="checkbox" checked={aceito} onChange={(e) => setAceito(e.target.checked)} />Li e concordo com os termos de uso, a política de privacidade e o contrato de tratamento de dados, em nome da igreja.</label>
         </div>
         <div className="mx-f">
           <button type="button" className="btn ghost" onClick={() => setTermos(false)} disabled={enviando}>Voltar</button>

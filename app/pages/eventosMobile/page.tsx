@@ -1,24 +1,14 @@
 "use client";
-import { AppModal, FilterButton, PageTitle, SearchField } from '@/app/components/shared/MemberStyle';
-import React, { useState, useEffect, useRef } from "react";
-import { ChevronDown, Search, X } from "lucide-react";
+import React, { useEffect, useMemo, useState } from "react";
+import { Calendar, ChevronRight, Clock, MapPin } from "lucide-react";
+
+import { MobileSearch, MobileShell, MobileTitle, normalizar } from "@/app/components/mobile/MobileParts";
+import { SortMenu } from "@/app/components/ui/PageParts";
+import { Modal, ViewRow } from "@/app/components/ui/Modal";
+import { brDate, dateTile, whenLong, whenShort } from "@/app/utils/date";
 import api from "@/app/api/api";
-import MenuInferior from "@/app/components/menuInferior/menuInferior";
-import MenuSuperior from "@/app/components/menuSuperior/menuSuperior";
-import EventosCardMobile from "@/app/components/eventosCardMobile/eventosCardMobile";
-import EventoModalMobile from "@/app/components/eventosMobileModal/eventosMobileModal";
-import { format } from "date-fns";
-import Link from "next/link";
-import { toast, ToastContainer } from "react-toastify";
-import "react-toastify/dist/ReactToastify.css";
-import { parseDateOnly } from "@/app/utils/date";
 
-interface User {
-  id_user: number;
-  id_igreja: number;
-}
-
-interface Eventos {
+interface Evento {
   id_evento: number;
   nome: string;
   data_inicio: string;
@@ -26,366 +16,84 @@ interface Eventos {
   data_fim: string;
   horario_fim: string;
   local: string;
-  id_igreja: number;
   is_global?: 0 | 1 | boolean;
-  id_matriz?: number | null;
   tipo_evento?: "matriz" | "local";
 }
 
-export default function eventosMobile() {
-  const [searchTerm, setSearchTerm] = useState("");
-  const [allEventos, setAllEventos] = useState<Eventos[]>([]); // Lista completa
-  const [filteredEventos, setFilteredEventos] = useState<Eventos[]>([]); // Lista filtrada
-  const [modalIsOpen, setModalIsOpen] = useState(false);
-  const [selectedEvento, setSelectedEvento] = useState<Eventos | null>(null);
+type Ordem = "recent" | "oldest" | "name-asc" | "name-desc";
+const ORDENS: [Ordem, string][] = [["recent", "Adicionados recentemente"], ["oldest", "Adicionados antigamente"], ["name-asc", "Nome A-Z"], ["name-desc", "Nome Z-A"]];
+const daMatriz = (e: Evento) => e.tipo_evento === "matriz" || e.is_global === true || e.is_global === 1;
+const tag = (e: Evento) => (daMatriz(e) ? { cls: "tag tag-mat", label: "Evento da Matriz" } : { cls: "tag tag-loc", label: "Evento Local" });
 
-  const openModal = (evento: Eventos) => {
-    setSelectedEvento(evento);
-    setModalIsOpen(true);
-  };
-  const [eventos, setEventos] = useState<Eventos[]>([]);
-
-  const [user, setUser] = useState<User | null>(null);
+export default function EventosMobile() {
+  const [eventos, setEventos] = useState<Evento[]>([]);
+  const [carregado, setCarregado] = useState(false);
+  const [termo, setTermo] = useState("");
+  const [ordem, setOrdem] = useState<Ordem>("recent");
+  const [aberto, setAberto] = useState<Evento | null>(null);
 
   useEffect(() => {
-    const fetchUserData = async () => {
-      try {
-        const id_igreja = sessionStorage.getItem("id_igreja");
-
-        const eventoResponse = await api.get(`/evento/matriz/${id_igreja}`);
-        setAllEventos(eventoResponse.data);
-        setFilteredEventos(eventoResponse.data);
-      } catch (error) {
-        console.error("Error fetching user data:", error);
-      }
-    };
-
-    fetchUserData();
+    const igreja = sessionStorage.getItem("id_igreja");
+    api.get(`/evento/matriz/${igreja}`)
+      .then(({ data }) => setEventos(Array.isArray(data) ? data : []))
+      .catch(() => setEventos([]))
+      .finally(() => setCarregado(true));
   }, []);
 
-  const [isDropdownOpen, setIsDropdownOpen] = useState(false);
-  const dropdownRef = useRef<HTMLDivElement>(null);
-
-  const toggleDropdown = () => {
-    setIsDropdownOpen(!isDropdownOpen);
-  };
-
-  const handleClickOutside = (event: MouseEvent) => {
-    if (
-      dropdownRef.current &&
-      !dropdownRef.current.contains(event.target as Node)
-    ) {
-      setIsDropdownOpen(false);
-    }
-  };
-
-  useEffect(() => {
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => {
-      document.removeEventListener("mousedown", handleClickOutside);
+  const lista = useMemo(() => {
+    const q = normalizar(termo);
+    const filtrados = eventos.filter((e) => normalizar(`${e.nome} ${e.local} ${brDate(e.data_inicio)}`).includes(q));
+    const cmp: Record<Ordem, (a: Evento, b: Evento) => number> = {
+      recent: (a, b) => b.id_evento - a.id_evento,
+      oldest: (a, b) => a.id_evento - b.id_evento,
+      "name-asc": (a, b) => a.nome.localeCompare(b.nome),
+      "name-desc": (a, b) => b.nome.localeCompare(a.nome),
     };
-  }, []);
-
-  const handleSearch = (term: string) => {
-    setSearchTerm(term);
-
-    if (term.trim() === "") {
-      setFilteredEventos(allEventos);
-      return;
-    }
-
-    const lowercasedTerm = term.toLowerCase();
-
-    const filtered = allEventos.filter((evento) => {
-      // Converte todos os campos para string antes de verificar
-      const nomeStr = evento.nome ? evento.nome.toString().toLowerCase() : "";
-      const codStr = evento.local ? evento.local.toString().toLowerCase() : "";
-      const dataInicioStr = evento.data_inicio
-        ? evento.data_inicio.toString()
-        : "";
-      const dataFimStr = evento.data_fim ? evento.data_fim.toString() : "";
-
-      return (
-        nomeStr.includes(lowercasedTerm) ||
-        codStr.includes(lowercasedTerm) ||
-        dataInicioStr.includes(lowercasedTerm) ||
-        dataFimStr.includes(lowercasedTerm)
-      );
-    });
-
-    setFilteredEventos(filtered);
-  };
-
-  const [isFilterOpen, setIsFilterOpen] = useState(false);
-  const [sortCriteria, setSortCriteria] = useState<
-    "recent" | "oldest" | "name-asc" | "name-desc"
-  >("recent");
-
-  const sortEventos = (eventos: Eventos[]) => {
-    const sorted = [...eventos];
-
-    switch (sortCriteria) {
-      case "recent":
-        // Adicionados recentemente (maior ID primeiro)
-        return sorted.sort((a, b) => b.id_evento - a.id_evento);
-
-      case "oldest":
-        // Adicionados há mais tempo (menor ID primeiro)
-        return sorted.sort((a, b) => a.id_evento - b.id_evento);
-
-      case "name-asc":
-        // Ordem alfabética A-Z
-        return sorted.sort((a, b) => a.nome.localeCompare(b.nome));
-
-      case "name-desc":
-        // Ordem alfabética Z-A
-        return sorted.sort((a, b) => b.nome.localeCompare(a.nome));
-
-      default:
-        return sorted;
-    }
-  };
-
-  const sortedEventos = sortEventos(filteredEventos);
-
-  const [searchModalIsOpen, setSearchModalIsOpen] = useState(false);
+    return [...filtrados].sort(cmp[ordem]);
+  }, [eventos, termo, ordem]);
 
   return (
-    <main className="mobile-page">
-      <div>
-        <div>
-          <MenuSuperior />
-          <MenuInferior />
-        </div>
-
-        <div className="mobile-list-header">
-          <div className="relative" ref={dropdownRef}>
-            <button onClick={toggleDropdown} className="flex items-center gap-2">
-              <PageTitle>Eventos</PageTitle>
-              <ChevronDown
-                width={24}
-                height={24} aria-label="Arrow Icon"
-                className={`${
-                  isDropdownOpen ? "rotate-180" : ""
-                } transition-transform`}
-              />
-            </button>
-
-            {isDropdownOpen && (
-              <div className="mt-4 absolute bg-white shadow-lg rounded-lg z-50 w-52">
-                <Link
-                  href={"/../../pages/avisosMobile"}
-                  className="block text2 text-black text-xl p-3 rounded hover:bg-slate-200"
-                >
-                  Avisos
-                </Link>
-              </div>
-            )}
-          </div>
-          <div className="flex min-w-0">
-            <div className="relative">
-              <div className="mobile-list-controls">
-                {/* Botão de filtro */}
-                <div className="flex gap-2">
-                  <FilterButton
-                    onClick={() => setIsFilterOpen(!isFilterOpen)}
-
-                   />
-                </div>
-
-                {/* Campo de pesquisa */}
-                <div className="flex-1">
-                  <SearchField
-                    readOnly
-                    className="cursor-pointer"
-                    value={searchTerm}
-                    placeholder="Pesquisar eventos..."
-                    aria-label="Abrir pesquisa de eventos"
-                    onClick={() => setSearchModalIsOpen(true)}
-                    onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSearchModalIsOpen(true); } }}
-                  />
-                </div>
-                {/* Dropdown de filtros */}
-                {isFilterOpen && (
-                  <div className="od-filter-menu absolute right-5 top-20 mt-2 w-48 bg-white rounded-lg shadow-lg z-10">
-                    <button
-                      className={`block w-full text-left px-4 py-2 ${
-                        sortCriteria === "recent"
-                          ? "bg-blue-100 text-blue-500 text1"
-                          : "text-gray-800 hover:bg-gray-100 text1"
-                      }`}
-                      onClick={() => {
-                        setSortCriteria("recent");
-                        setIsFilterOpen(false);
-                      }}
-                    >
-                      Adicionados recentemente
-                    </button>
-
-                    <button
-                      className={`block w-full text-left px-4 py-2 ${
-                        sortCriteria === "oldest"
-                          ? "bg-blue-100 text-blue-500 text1"
-                          : "text-gray-800 hover:bg-gray-100 text1"
-                      }`}
-                      onClick={() => {
-                        setSortCriteria("oldest");
-                        setIsFilterOpen(false);
-                      }}
-                    >
-                      Adicionados antigamente
-                    </button>
-
-                    <button
-                      className={`block w-full text-left px-4 py-2 ${
-                        sortCriteria === "name-asc"
-                          ? "bg-blue-100 text-blue-500 text1"
-                          : "text-gray-800 hover:bg-gray-100 text1"
-                      }`}
-                      onClick={() => {
-                        setSortCriteria("name-asc");
-                        setIsFilterOpen(false);
-                      }}
-                    >
-                      Nome A-Z
-                    </button>
-
-                    <button
-                      className={`block w-full text-left px-4 py-2 ${
-                        sortCriteria === "name-desc"
-                          ? "bg-blue-100 text-blue-500 text1"
-                          : "text-gray-800 hover:bg-gray-100 text1"
-                      }`}
-                      onClick={() => {
-                        setSortCriteria("name-desc");
-                        setIsFilterOpen(false);
-                      }}
-                    >
-                      Nome Z-A
-                    </button>
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div className="px-4">
-          <div className="bg-white shadow-xl rounded-xl mt-5 w-full min-w-0 max-h-[65vh] p-4 sm:p-6 overflow-y-auto">
-            <div className="grid grid-cols-1 gap-[3vh]">
-              {sortedEventos.length === 0 ? (
-                <p className="text-center text-black text1 text-4xl mt-5 text-gray-4]">
-                  Nenhum aviso encontrado.
-                </p>
-              ) : (
-                sortedEventos.map((evento) => (
-                  <div key={evento.id_evento} onClick={() => openModal(evento)}>
-                    <EventosCardMobile
-                      key={evento.id_evento}
-                      h4={evento.local}
-                      h3={evento.nome}
-                      data_inicio={format(
-                        new Date(evento.data_inicio),
-                        "dd/MM/yyyy"
-                      )}
-                      hora_inicio={format(
-                        new Date(`1970-01-01T${evento.horario_inicio}`),
-                        "HH:mm"
-                      )}
-                      data_fim={format(parseDateOnly(evento.data_fim), "dd/MM/yyyy")}
-                      hora_fim={format(
-                        new Date(`1970-01-01T${evento.horario_fim}`),
-                        "HH:mm"
-                      )}
-                      tipo_evento={
-                        evento.tipo_evento ??
-                        (evento.is_global ? "matriz" : "local")
-                      }
-                    />
-                  </div>
-                ))
-              )}
-            </div>
-          </div>
-        </div>
-        <EventoModalMobile
-          isOpen={modalIsOpen}
-          onRequestClose={() => setModalIsOpen(false)}
-          evento={
-            selectedEvento
-              ? {
-                  nome: selectedEvento.nome,
-                  local: selectedEvento.local,
-                  data_inicio: format(
-                    new Date(selectedEvento.data_inicio),
-                    "dd/MM/yyyy"
-                  ),
-                  horario_inicio: format(
-                    new Date(`1970-01-01T${selectedEvento.horario_inicio}`),
-                    "HH:mm"
-                  ),
-                  data_fim: format(
-                    new Date(selectedEvento.data_fim),
-                    "dd/MM/yyyy"
-                  ),
-                  horario_fim: format(
-                    new Date(`1970-01-01T${selectedEvento.horario_fim}`),
-                    "HH:mm"
-                  ),
-                  tipo_evento: selectedEvento.tipo_evento                             
-                }
-              : null
-          }
-        />
-
-        <AppModal
-          className="text-white flex flex-col bg-black bg-opacity-0"
-          isOpen={searchModalIsOpen}
-          onRequestClose={() => setSearchModalIsOpen(false)}
-          contentLabel="Pesquisar Pedidos"
-        >
-          <div className="flex flex-col justify-center self-center bg-white mt-[15vh] rounded-lg shadow-xl">
-            <div className="cursor-pointer flex place-content-start rounded-lg">
-              <X
-                onClick={() => setSearchModalIsOpen(false)}
-                width={40}
-                height={40} aria-label="close Icon"
-                className="bg-red-500 hover:bg-red-600 rounded-tl-lg"
-              />
-            </div>
-
-            <div className="flex flex-row gap-3 px-5 py-2 mt-3">
-              <SearchField
-                type="text"
-                placeholder="Digite o nome, categoria ou data..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-              />
-
-              <button
-                className="bg-azul px-4 py-1 rounded-lg"
-                onClick={() => {
-                  handleSearch(searchTerm);
-                  setSearchModalIsOpen(false);
-                }}
-              >
-                <Search width={23} height={20} aria-label="Pesquisar" />
-              </button>
-            </div>
-
-            <button
-              className="border-2 mx-5 mb-6 px-4 py-2 mt-2 rounded-lg text2 text-gray-600 text-lg"
-              onClick={() => {
-                setSearchTerm("");
-                setSearchModalIsOpen(false);
-                window.location.reload();
-              }}
-            >
-              Limpar
-            </button>
-          </div>
-        </AppModal>
+    <MobileShell aba="eventos">
+      <MobileTitle titulo="Eventos" links={[{ label: "Avisos", href: "/pages/avisosMobile" }]} />
+      <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) 48px", gap: 8 }}>
+        <MobileSearch termo={termo} onPesquisar={setTermo} placeholder="Pesquisar eventos..." titulo="Pesquisar eventos" subtitulo="Busque por nome, local ou data." exemplo="Ex.: Culto, Templo Sede, 23/11" />
+        <SortMenu options={ORDENS} value={ordem} onChange={setOrdem} />
       </div>
-    </main>
+
+      {carregado && lista.length === 0 && <p className="card empty">{termo ? "Nenhum evento encontrado." : "Nenhum evento cadastrado."}</p>}
+      {lista.map((e) => {
+        const d = dateTile(e.data_inicio);
+        const t = tag(e);
+        return (
+          <button key={e.id_evento} type="button" className="xm" onClick={() => setAberto(e)}>
+            <span className="dtile"><b>{d.dia}</b><small>{d.mes}</small></span>
+            <span className="xm-body">
+              <span className={t.cls}>{t.label}</span>
+              <span className="xm-tit">{e.nome}</span>
+              <span className="xc-meta"><Clock className="i" aria-hidden="true" /><span>{whenShort(e.data_inicio, e.horario_inicio, e.data_fim, e.horario_fim)}</span></span>
+              <span className="xc-meta"><MapPin className="i" aria-hidden="true" /><span>{e.local}</span></span>
+            </span>
+            <ChevronRight className="i xm-chev" aria-hidden="true" />
+          </button>
+        );
+      })}
+
+      <Modal
+        open={!!aberto} onClose={() => setAberto(null)} sheet
+        title={aberto ? <><span className={tag(aberto).cls}>{tag(aberto).label}</span><span style={{ display: "block", marginTop: 10 }}>{aberto.nome}</span></> : ""}
+      >
+        {aberto && (
+          <>
+            <div className="mx-b">
+              <div className="vw">
+                <ViewRow icon={Calendar} label="Quando">{whenLong(aberto.data_inicio, aberto.horario_inicio, aberto.data_fim, aberto.horario_fim)}</ViewRow>
+                <ViewRow icon={MapPin} label="Local">{aberto.local}</ViewRow>
+              </div>
+            </div>
+            <div className="mx-f"><button type="button" className="btn pri" onClick={() => setAberto(null)}>Fechar</button></div>
+          </>
+        )}
+      </Modal>
+    </MobileShell>
   );
 }

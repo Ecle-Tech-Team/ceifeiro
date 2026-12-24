@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { toast, ToastContainer } from "react-toastify";
-import { CalendarHeart, Flag, Pencil, Plus, Users } from "lucide-react";
+import { CalendarHeart, Flag, Music, Pencil, Plus, Smartphone, Users } from "lucide-react";
 
 import { EditRow, Modal, ViewRow } from "@/app/components/ui/Modal";
 import { apiMessage, PageShell, SearchBox, SortMenu } from "@/app/components/ui/PageParts";
@@ -12,9 +12,10 @@ import api from "../../api/api";
 
 import "react-toastify/dist/ReactToastify.css";
 
-interface Departamento { id_departamento: number; nome: string; birth: string; data_congresso: string | null; id_igreja: number; qtd_membros?: number }
+interface Departamento { id_departamento: number; nome: string; birth: string; data_congresso: string | null; id_igreja: number; qtd_membros?: number; tipo?: "geral" | "louvor"; id_regente?: number | null; regente?: string | null }
+type MembroDep = { id_membro: number; nome: string; id_departamento: number | null };
 type Sort = "recent" | "oldest" | "name-asc" | "name-desc" | "membros";
-type Form = { nome: string; fund: string; cong: string };
+type Form = { nome: string; fund: string; cong: string; louvor: boolean; regente: string };
 
 const SORTS: [Sort, string][] = [["recent", "Adicionados recentemente"], ["oldest", "Adicionados antigamente"], ["name-asc", "Nome A-Z"], ["name-desc", "Nome Z-A"], ["membros", "Mais membros"]];
 const toastConfig = { position: "top-center" as const, autoClose: 1800, theme: "colored" as const };
@@ -40,7 +41,9 @@ export default function Departamentos() {
 
   const [modal, setModal] = useState<"det" | "form" | null>(null);
   const [sel, setSel] = useState<Departamento | null>(null);
-  const [form, setForm] = useState<Form>({ nome: "", fund: "", cong: "" });
+  const [form, setForm] = useState<Form>({ nome: "", fund: "", cong: "", louvor: false, regente: "" });
+  const [pastor, setPastor] = useState(false);
+  const [membros, setMembros] = useState<MembroDep[]>([]);
   const [salvando, setSalvando] = useState(false);
 
   const carregar = useCallback(async () => {
@@ -55,7 +58,12 @@ export default function Departamentos() {
     }
   }, []);
 
-  useEffect(() => { setMatriz(isMatriz()); void carregar(); }, [carregar]);
+  useEffect(() => { setMatriz(isMatriz()); setPastor(["Pastor", "Pastor Matriz"].includes(sessionStorage.getItem("cargo") || "")); void carregar(); }, [carregar]);
+  useEffect(() => {
+    const igreja = sessionStorage.getItem("id_igreja");
+    if (modal !== "form" || !sel || !igreja) return;
+    api.get<MembroDep[]>(`/membro/igreja/${igreja}`).then(({ data }) => setMembros(Array.isArray(data) ? data : [])).catch(() => setMembros([]));
+  }, [modal, sel]);
 
   const lista = useMemo(() => {
     const termo = busca.trim().toLowerCase();
@@ -69,8 +77,8 @@ export default function Departamentos() {
     return lista0.filter((d) => !termo || d.nome.toLowerCase().includes(termo)).sort(cmp[ordem]);
   }, [lista0, busca, ordem]);
 
-  const novo = () => { setSel(null); setForm({ nome: "", fund: "", cong: "" }); setModal("form"); };
-  const editar = () => { if (sel) { setForm({ nome: sel.nome, fund: (sel.birth || "").slice(0, 10), cong: (sel.data_congresso || "").slice(0, 10) }); setModal("form"); } };
+  const novo = () => { setSel(null); setForm({ nome: "", fund: "", cong: "", louvor: false, regente: "" }); setModal("form"); };
+  const editar = () => { if (sel) { setForm({ nome: sel.nome, fund: (sel.birth || "").slice(0, 10), cong: (sel.data_congresso || "").slice(0, 10), louvor: sel.tipo === "louvor", regente: sel.id_regente ? String(sel.id_regente) : "" }); setModal("form"); } };
   const fechar = () => { setModal(null); setSel(null); };
   const voltar = () => setModal(sel ? "det" : null);
 
@@ -82,8 +90,12 @@ export default function Departamentos() {
     try {
       if (sel) {
         await api.put(`/departamento/${sel.id_departamento}/${sel.id_igreja}`, dados);
+        const tipo = form.louvor ? "louvor" : "geral";
+        const id_regente = form.louvor && form.regente ? Number(form.regente) : null;
+        const mudouApp = (sel.tipo ?? "geral") !== tipo || (sel.id_regente ?? null) !== id_regente;
+        if (pastor && mudouApp) await api.put(`/departamento/${sel.id_departamento}/app`, { tipo, id_regente });
         await carregar();
-        setSel({ ...sel, ...dados });
+        setSel({ ...sel, ...dados, tipo, id_regente, regente: membros.find((m) => m.id_membro === id_regente)?.nome ?? null });
         setModal("det");
         toast.success("Departamento atualizado com sucesso!", toastConfig);
       } else {
@@ -99,7 +111,7 @@ export default function Departamentos() {
     }
   }
 
-  const titleLinks = [{ label: "Membros", href: "/pages/membros" }, { label: "Obreiros", href: "/pages/obreiros" }, ...(matriz ? [{ label: "Igrejas", href: "/pages/igrejas" }] : [])];
+  const titleLinks = [{ label: "Membros", href: "/pages/membros" }, { label: "Ceifeiros", href: "/pages/ceifeiros" }, ...(matriz ? [{ label: "Igrejas", href: "/pages/igrejas" }] : [])];
 
   return (
     <PageShell
@@ -116,6 +128,7 @@ export default function Departamentos() {
                   <div className="vw">
                     <ViewRow icon={Flag} label="Fundação">{brDate(sel.birth) || "—"}</ViewRow>
                     <ViewRow icon={CalendarHeart} label="Congresso">{sel.data_congresso ? congresso(sel.data_congresso).replace("Congresso ", "") : "Sem congresso marcado"}</ViewRow>
+                    <ViewRow icon={Smartphone} label="No app">{sel.tipo === "louvor" ? `Grupo de louvor · ${sel.regente ? `regente ${sel.regente}` : "sem regente"}` : "Membros entram como Adorador"}</ViewRow>
                   </div>
                 </div>
                 <div className="mx-f"><button type="button" className="btn pri" onClick={editar}><Pencil className="i s18" aria-hidden="true" />Editar</button></div>
@@ -130,7 +143,21 @@ export default function Departamentos() {
               <div className="vw">
                 <EditRow icon={Flag} label="Fundação" htmlFor="dp-fund"><input id="dp-fund" className="ed-in" type="date" value={form.fund} onChange={(e) => setForm({ ...form, fund: e.target.value })} /></EditRow>
                 <EditRow icon={CalendarHeart} label="Congresso" htmlFor="dp-cong"><input id="dp-cong" className="ed-in" type="date" value={form.cong} onChange={(e) => setForm({ ...form, cong: e.target.value })} /></EditRow>
+                {sel && pastor && form.louvor && (
+                  <EditRow icon={Music} label="Regente" htmlFor="dp-reg">
+                    <select id="dp-reg" className="ed-in" value={form.regente} onChange={(e) => setForm({ ...form, regente: e.target.value })}>
+                      <option value="">Sem regente</option>
+                      {membros.filter((m) => m.id_departamento === sel.id_departamento).sort((a, b) => a.nome.localeCompare(b.nome)).map((m) => <option key={m.id_membro} value={m.id_membro}>{m.nome}</option>)}
+                    </select>
+                  </EditRow>
+                )}
               </div>
+              {sel && pastor && (
+                <>
+                  <label className="chk"><input type="checkbox" checked={form.louvor} onChange={(e) => setForm({ ...form, louvor: e.target.checked })} />Grupo de louvor no app</label>
+                  <p className="list-n" style={{ fontSize: 13 }}>{form.louvor ? "No app, o regente monta a agenda, o hinário e a cifra do grupo; os outros membros entram como Componente." : "No app, os membros deste departamento entram como Adorador: hinos, agenda e avisos da igreja."}</p>
+                </>
+              )}
             </div>
             <div className="mx-f">
               <button type="button" className="btn ghost" onClick={voltar}>Cancelar</button>

@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next'
 import { Nunito, Poppins } from 'next/font/google'
 import './globals.css'
 import './styles/od.css'
+import './styles/marca.css'
 
 // Otimização de fontes com display: swap para melhor performance
 const poppinsBold = Poppins({
@@ -35,7 +36,8 @@ const poppins = Poppins({
 })
 
 export const metadata: Metadata = {
-  title: 'Obreiro Digital - Sistema de Gerenciamento de Igrejas',
+  title: 'Ceifeiro - Sistema de Gerenciamento de Igrejas',
+  applicationName: 'Ceifeiro',
   description: 'Sistema completo para gerenciamento de igrejas, membros, eventos e finanças',
   keywords: ['igreja', 'gestão', 'membros', 'eventos', 'finanças', 'sistema'],
   authors: [{ name: 'Ecle-Tech-Team' }],
@@ -52,7 +54,7 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   maximumScale: 5,
-  themeColor: '#5271FF',
+  themeColor: '#2D6A4F',
 }
 
 export default function RootLayout({

@@ -2,8 +2,11 @@
 
 @theme {
   --breakpoint-xs: 300px;
-  --color-fundo: #F5F5F5;
-  --color-azul: #5271FF;
+  /* Paleta da marca Ceifeiro (app/styles/marca.css e MARCA.md): bg-marca, text-marca... */
+  --color-fundo: #FBF7EE;
+  --color-marca: #2D6A4F;
+  --color-marca-escuro: #22503C;
+  --color-marca-claro: #EAF2EE;
   --color-cinza: #D9D9D9;
   --color-verde: #30CD36;
   --color-amarelo: #FFCF52;
@@ -43,7 +46,7 @@ body {
   margin: 0;
   padding: 0;
   min-height: 100vh;
-  background-color: #F5F5F5;
+  background-color: #FBF7EE;
 }
 
 /* Estrutura compartilhada pelas telas com menu lateral. */
@@ -72,7 +75,7 @@ body {
   width: 2.75rem;
   height: 2.75rem;
   border-radius: .75rem;
-  background: #5271FF;
+  background: #2D6A4F;
   color: white;
   box-shadow: 0 4px 14px #0002;
 }
@@ -123,8 +126,8 @@ body {
   font-weight: 700;
   line-height: 1.15;
 }
-.mobile-bottom-link[aria-current="page"] { background: #eff6ff; color: #5271FF; }
-.mobile-bottom-link:hover { color: #5271FF; }
+.mobile-bottom-link[aria-current="page"] { background: #EAF2EE; color: #2D6A4F; }
+.mobile-bottom-link:hover { color: #2D6A4F; }
 .mobile-bottom-link:focus-visible,
 .sidebar-trigger:focus-visible,
 .sidebar-close:focus-visible { outline: 3px solid #ffcf52; outline-offset: 2px; }
@@ -155,7 +158,7 @@ body {
 .page-toolbar-actions input { min-width: 0; width: 100%; }
 .page-table-scroll { width: 100%; min-width: 0; overflow-x: auto; overflow-y: auto; border-radius: .75rem; background: white; box-shadow: 0 10px 24px #00000012; }
 .page-table-scroll table { width: 100%; min-width: 42rem; border-collapse: collapse; }
-.page-table-scroll th { background: #5271FF; color: white; font-size: .875rem; font-weight: 700; white-space: nowrap; }
+.page-table-scroll th { background: #2D6A4F; color: white; font-size: .875rem; font-weight: 700; white-space: nowrap; }
 .page-table-scroll th, .page-table-scroll td { padding: .75rem 1rem; text-align: left; }
 .page-table-scroll td { font-size: .9rem; border-bottom: 1px solid #e2e8f0; overflow-wrap: anywhere; }
 .page-table-scroll tbody tr:last-child td { border-bottom: 0; }
@@ -166,7 +169,7 @@ body {
 .mobile-page h1 { letter-spacing: -.025em; line-height: 1.15; }
 .od-breadcrumb { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; color: #64748b; font-size: .875rem; }
 .od-breadcrumb a { color: #64748b; font-size: .875rem; transition: color 180ms ease; }
-.od-breadcrumb a:hover, .od-breadcrumb a:last-child { color: #5271FF; }
+.od-breadcrumb a:hover, .od-breadcrumb a:last-child { color: #2D6A4F; }
 .od-breadcrumb a:last-child { font-weight: 700; }
 .page-toolbar-actions input {
   height: 3rem;
@@ -184,8 +187,8 @@ body {
 .registration-fields input:focus-visible,
 .registration-fields select:focus-visible {
   outline: none;
-  border-color: #5271FF;
-  box-shadow: 0 0 0 3px #5271FF33;
+  border-color: #2D6A4F;
+  box-shadow: 0 0 0 3px #2D6A4F33;
 }
 .page-toolbar-actions .relative > button {
   display: inline-flex;
@@ -199,9 +202,9 @@ body {
   padding: .5rem;
   color: #334155;
 }
-.page-toolbar-actions .relative > button:hover { background: #eff6ff; color: #5271FF; }
-.page-toolbar-actions p.bg-azul,
-.page-toolbar-actions button.bg-azul {
+.page-toolbar-actions .relative > button:hover { background: #EAF2EE; color: #2D6A4F; }
+.page-toolbar-actions p.bg-marca,
+.page-toolbar-actions button.bg-marca {
   display: inline-flex;
   min-height: 3rem;
   align-items: center;
@@ -209,7 +212,7 @@ body {
   gap: .5rem;
   border-radius: .75rem;
   padding: .75rem 1.25rem;
-  box-shadow: 0 4px 10px #5271FF33;
+  box-shadow: 0 4px 10px #2D6A4F33;
   font-family: var(--font-nunito);
   font-size: .9375rem;
   font-weight: 700;
@@ -217,7 +220,7 @@ body {
 }
 .page-table-scroll { border: 1px solid #e2e8f0; box-shadow: 0 10px 24px #00000012; }
 .page-table-scroll tbody tr { transition: background-color 150ms ease; }
-.page-table-scroll tbody tr:hover { background-color: #eff6ff; }
+.page-table-scroll tbody tr:hover { background-color: #EAF2EE; }
 .page-table-scroll th { padding: 1rem 1.25rem; }
 .page-table-scroll td { padding: .875rem 1.25rem; color: #334155; }
 .page-table-scroll > p { padding: 3rem 1rem; color: #64748b; font-size: 1.125rem; }
@@ -229,16 +232,16 @@ body {
   box-shadow: 0 10px 24px #00000012;
 }
 .mobile-page h1:not(.text-white) { font-size: clamp(1.6rem, 7vw, 2.25rem); font-weight: 700; }
-.mobile-page button.bg-azul,
+.mobile-page button.bg-marca,
 .mobile-page .grid > .bg-white,
 .app-content .grid > .bg-white {
   border-radius: .75rem;
 }
-.mobile-page button.bg-azul { box-shadow: 0 4px 10px #5271FF33; font-family: var(--font-nunito); font-weight: 700; }
+.mobile-page button.bg-marca { box-shadow: 0 4px 10px #2D6A4F33; font-family: var(--font-nunito); font-weight: 700; }
 .mobile-page .grid > .bg-white,
 .app-content .grid > .bg-white { border: 1px solid #e2e8f0; box-shadow: 0 10px 24px #00000012; }
 .mobile-page .grid > .bg-white > svg:not(.text-red-500),
-.app-content .grid > .bg-white > svg:not(.text-red-500) { color: #5271FF; }
+.app-content .grid > .bg-white > svg:not(.text-red-500) { color: #2D6A4F; }
 .app-content button.bg-red-500 {
   margin-right: 0;
   border-radius: .5rem;
@@ -249,9 +252,9 @@ body {
 .app-content button.bg-red-500:hover { background: #fee2e2; }
 .app-content button.bg-red-500 svg { width: 1.25rem; height: 1.25rem; }
 .od-data-table { border-collapse: collapse; color: #334155; }
-.od-data-table thead { background: #5271FF; }
+.od-data-table thead { background: #2D6A4F; }
 .od-data-table th {
-  background: #5271FF;
+  background: #2D6A4F;
   padding: 1rem 1.25rem;
   color: white;
   font-family: var(--font-poppinsBold);
@@ -268,7 +271,7 @@ body {
   text-align: left;
 }
 .od-data-table tbody tr { transition: background-color 150ms ease; }
-.page-table-scroll .od-data-table tbody tr:hover { background: #eff6ff; }
+.page-table-scroll .od-data-table tbody tr:hover { background: #EAF2EE; }
 .od-data-table tbody tr:last-child td { border-bottom: 0; }
 .od-filter-menu {
   position: absolute;
@@ -291,12 +294,12 @@ body {
   font-size: .875rem;
   text-align: left;
 }
-.od-filter-menu button:hover { background: #eff6ff; color: #5271FF; }
+.od-filter-menu button:hover { background: #EAF2EE; color: #2D6A4F; }
 .od-list-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 .od-list-controls > :not(.od-filter-menu) { order: 2; }
 .od-list-controls > .flex-1 { order: 1; min-width: min(100%, 12rem); }
 .od-list-controls > a,
-.od-list-controls > button.bg-azul { order: 3; }
+.od-list-controls > button.bg-marca { order: 3; }
 .od-reference-toolbar { min-width: 0; }
 .od-reference-toolbar .page-toolbar-actions > :first-child { flex: 1 1 0; }
 .od-reference-toolbar .page-toolbar-actions .relative > button { padding: .75rem 1rem; }
@@ -308,8 +311,8 @@ body {
 .mobile-list-controls { display: grid; grid-template-columns: minmax(0, 1fr) 3rem; align-items: center; gap: .75rem; width: 100%; min-width: 0; }
 .mobile-list-controls > .flex-1 { grid-column: 1; grid-row: 1; min-width: 0; }
 .mobile-list-controls > .flex.gap-2 { grid-column: 2; grid-row: 1; }
-.mobile-list-controls > button.bg-azul { grid-column: 1 / -1; grid-row: 2; width: 100%; }
-.mobile-list-header > button.bg-azul { width: 100%; }
+.mobile-list-controls > button.bg-marca { grid-column: 1 / -1; grid-row: 2; width: 100%; }
+.mobile-list-header > button.bg-marca { width: 100%; }
 .mobile-page input,
 .mobile-page select,
 .mobile-page textarea,
@@ -319,7 +322,7 @@ body {
 .mobile-page button:focus-visible,
 .app-content a:focus-visible,
 .mobile-page a:focus-visible {
-  outline: 2px solid #5271FF;
+  outline: 2px solid #2D6A4F;
   outline-offset: 2px;
 }
 
@@ -337,7 +340,7 @@ body {
   box-shadow: 0 20px 55px #0f172a40;
 }
 .od-modal:not(.fixed) { min-width: 0; }
-.od-modal > div.bg-azul {
+.od-modal > div.bg-marca {
   position: relative;
   width: min(100%, 34rem);
   max-height: min(86dvh, 44rem);
@@ -365,34 +368,34 @@ body {
 }
 .od-modal-close:hover { background: #ffffff40; }
 .od-modal-close:focus-visible { outline: 2px solid white; outline-offset: 2px; }
-.od-modal > div.bg-azul > h2 {
+.od-modal > div.bg-marca > h2 {
   margin: 0;
   border-radius: 1.25rem 1.25rem 0 0;
-  background: #5271FF;
+  background: #2D6A4F;
   padding: 1.25rem 3.5rem 1.25rem 1.5rem;
   color: white !important;
   font-size: clamp(1.25rem, 4vw, 1.75rem);
   text-align: left;
 }
-.od-modal > div.bg-azul > .cursor-pointer:first-child {
+.od-modal > div.bg-marca > .cursor-pointer:first-child {
   position: absolute;
   top: .6rem;
   right: .6rem;
   z-index: 1;
 }
-.od-modal > div.bg-azul > .cursor-pointer:first-child svg {
+.od-modal > div.bg-marca > .cursor-pointer:first-child svg {
   border-radius: .75rem;
   background: #ffffff26;
 }
-.od-modal > div.bg-azul :is(h2, label) { color: #334155; }
-.od-modal > div.bg-azul :is(input, select, textarea) {
+.od-modal > div.bg-marca :is(h2, label) { color: #334155; }
+.od-modal > div.bg-marca :is(input, select, textarea) {
   border: 1px solid #e2e8f0;
   border-radius: .75rem;
   background: #f8fafc;
   color: #334155;
 }
-.od-modal > div.bg-azul .p-10 { padding: 1.5rem; }
-.od-modal > div.bg-azul .px-10 { padding-right: 1.5rem; padding-left: 1.5rem; }
+.od-modal > div.bg-marca .p-10 { padding: 1.5rem; }
+.od-modal > div.bg-marca .px-10 { padding-right: 1.5rem; padding-left: 1.5rem; }
 .responsive-modal,
 .ReactModalPortal > div > div.text-white.flex.flex-col {
   position: fixed;
@@ -410,29 +413,29 @@ body {
   margin: auto !important;
   overflow-y: auto;
 }
-.ReactModalPortal > div > div.text-white.flex.flex-col > div.bg-azul {
+.ReactModalPortal > div > div.text-white.flex.flex-col > div.bg-marca {
   border: 1px solid #e2e8f0;
   border-radius: 1.25rem;
   background: white;
   color: #1f2937;
   box-shadow: 0 20px 55px #0f172a40;
 }
-.ReactModalPortal > div > div.text-white.flex.flex-col > div.bg-azul h2.text-white {
+.ReactModalPortal > div > div.text-white.flex.flex-col > div.bg-marca h2.text-white {
   color: white;
   font-size: clamp(1.35rem, 5vw, 1.75rem);
   font-weight: 700;
   line-height: 1.2;
   text-align: left;
 }
-.ReactModalPortal > div > div.text-white.flex.flex-col > div.bg-azul label.text-white,
-.ReactModalPortal > div > div.text-white.flex.flex-col > div.bg-azul span.text-white,
-.ReactModalPortal > div > div.text-white.flex.flex-col > div.bg-azul p.text-white:not(.bg-azul) {
+.ReactModalPortal > div > div.text-white.flex.flex-col > div.bg-marca label.text-white,
+.ReactModalPortal > div > div.text-white.flex.flex-col > div.bg-marca span.text-white,
+.ReactModalPortal > div > div.text-white.flex.flex-col > div.bg-marca p.text-white:not(.bg-marca) {
   color: #334155;
   font-size: .9375rem;
 }
-.ReactModalPortal > div > div.text-white.flex.flex-col > div.bg-azul input,
-.ReactModalPortal > div > div.text-white.flex.flex-col > div.bg-azul select,
-.ReactModalPortal > div > div.text-white.flex.flex-col > div.bg-azul textarea {
+.ReactModalPortal > div > div.text-white.flex.flex-col > div.bg-marca input,
+.ReactModalPortal > div > div.text-white.flex.flex-col > div.bg-marca select,
+.ReactModalPortal > div > div.text-white.flex.flex-col > div.bg-marca textarea {
   min-height: 2.75rem;
   border: 1px solid #e2e8f0;
   border-radius: .75rem;
@@ -440,19 +443,19 @@ body {
   padding: .65rem 1rem;
   color: #334155;
 }
-.ReactModalPortal > div > div.text-white.flex.flex-col > div.bg-azul :is(input, select, textarea):focus-visible {
+.ReactModalPortal > div > div.text-white.flex.flex-col > div.bg-marca :is(input, select, textarea):focus-visible {
   outline: none;
-  border-color: #5271FF;
-  box-shadow: 0 0 0 3px #5271FF33;
+  border-color: #2D6A4F;
+  box-shadow: 0 0 0 3px #2D6A4F33;
 }
-.ReactModalPortal > div > div.text-white.flex.flex-col > div.bg-azul button.border-2.text-white {
-  border-color: #5271FF;
+.ReactModalPortal > div > div.text-white.flex.flex-col > div.bg-marca button.border-2.text-white {
+  border-color: #2D6A4F;
   border-radius: .75rem;
-  background: #5271FF;
+  background: #2D6A4F;
   color: white;
   font-weight: 700;
 }
-.ReactModalPortal > div > div.text-white.flex.flex-col > div.bg-azul svg.bg-red-500 {
+.ReactModalPortal > div > div.text-white.flex.flex-col > div.bg-marca svg.bg-red-500 {
   padding: .55rem;
   color: white;
   cursor: pointer;
@@ -472,16 +475,16 @@ body {
   .page-toolbar-actions { flex-direction: column; align-items: stretch; }
   .page-toolbar-actions > * { width: 100%; max-width: 100%; flex: 0 0 auto; }
   .od-reference-toolbar .page-toolbar-actions > :first-child { flex: 0 0 auto; }
-  .page-toolbar-actions button.bg-azul { width: 100%; }
-  .od-list-controls > button.bg-azul { width: 100%; }
+  .page-toolbar-actions button.bg-marca { width: 100%; }
+  .od-list-controls > button.bg-marca { width: 100%; }
   .responsive-modal > div { padding: 1rem; }
-  .ReactModalPortal > div > div.text-white.flex.flex-col > div.bg-azul { padding: 0; }
-  .od-modal > div.bg-azul > h2 { text-align: left; }
-  .od-modal > div.bg-azul > div.flex.px-10 { display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; }
-  .od-modal > div.bg-azul .px-10 { padding-right: 1rem; padding-left: 1rem; }
-  .od-modal > div.bg-azul label.mt-5 { margin-top: .75rem; }
-  .od-modal > div.bg-azul .pb-10 { padding-bottom: 1rem; }
-  .od-modal > div.bg-azul > div.flex.px-10 .ml-5 { margin-left: 0; }
+  .ReactModalPortal > div > div.text-white.flex.flex-col > div.bg-marca { padding: 0; }
+  .od-modal > div.bg-marca > h2 { text-align: left; }
+  .od-modal > div.bg-marca > div.flex.px-10 { display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; }
+  .od-modal > div.bg-marca .px-10 { padding-right: 1rem; padding-left: 1rem; }
+  .od-modal > div.bg-marca label.mt-5 { margin-top: .75rem; }
+  .od-modal > div.bg-marca .pb-10 { padding-bottom: 1rem; }
+  .od-modal > div.bg-marca > div.flex.px-10 .ml-5 { margin-left: 0; }
   .od-password-row { align-items: center; gap: .5rem; }
   .od-password-row input { width: auto !important; min-width: 0; flex: 1 1 0; }
   .od-password-row button { flex: 0 0 auto; margin-left: 0; }
@@ -514,7 +517,7 @@ body {
   .od-reference-toolbar .od-list-controls > .flex-1 { min-width: 0; flex: 1 1 auto; }
   .od-reference-toolbar .od-list-controls > button { flex-shrink: 0; }
   .od-reference-toolbar .page-toolbar-actions > div:last-child > div { width: 100%; }
-  .od-reference-toolbar .page-toolbar-actions button.bg-azul { width: 100%; }
+  .od-reference-toolbar .page-toolbar-actions button.bg-marca { width: 100%; }
   .od-reference-toolbar > .page-table-scroll,
   .od-reference-toolbar > .page-list-region .page-table-scroll { margin-top: 1.5rem; }
   .od-reference-toolbar .page-table-scroll > p { margin-top: 0; padding: 1.5rem 1rem; }

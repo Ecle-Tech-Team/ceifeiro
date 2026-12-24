@@ -6,8 +6,10 @@ import { toast, ToastContainer } from "react-toastify";
 import { ArrowRight, Calendar, Cast, ChevronDown, Clock, Filter, Lock, MapPin, Pencil, Plus, Search, Trash2 } from "lucide-react";
 
 import MenuLateral from "@/app/components/menuLateral/menuLateral";
+import AssinaturaAviso from "@/app/components/assinatura/AssinaturaAviso";
 import { ConfirmDialog, EditRow, Modal, ViewRow } from "@/app/components/ui/Modal";
 import { dateTile, untilLabel, whenLong, whenShort } from "@/app/utils/date";
+import { onCardClick } from "@/app/components/ui/PageParts";
 import api from "../../api/api";
 
 import "react-toastify/dist/ReactToastify.css";
@@ -175,6 +177,7 @@ export default function Eventos() {
         <MenuLateral />
         <div className="app-content">
           <div className="wrap">
+            <AssinaturaAviso />
             <nav className="crumb" aria-label="Navegação">
               <Link href="/pages/inicio">Início</Link><span aria-hidden="true">&gt;</span><span className="cur" aria-current="page">Eventos</span>
             </nav>
@@ -219,7 +222,7 @@ export default function Eventos() {
                   const tile = dateTile(e.data_inicio);
                   const tag = tagDe(e);
                   return (
-                    <article key={e.id_evento} className="card xc">
+                    <article key={e.id_evento} className="card xc clickable" onClick={onCardClick(() => abrirDetalhes(e))}>
                       <div className="ev-row">
                         <div className="dtile"><b>{tile.dia}</b><small>{tile.mes}</small></div>
                         <div className="ev-body">

@@ -6,8 +6,10 @@ import { toast, ToastContainer } from "react-toastify";
 import { ArrowRight, Calendar, ChevronDown, Filter, Lock, MessageSquare, Pencil, Plus, Search, Trash2 } from "lucide-react";
 
 import MenuLateral from "@/app/components/menuLateral/menuLateral";
+import AssinaturaAviso from "@/app/components/assinatura/AssinaturaAviso";
 import { ConfirmDialog, Modal, ViewRow } from "@/app/components/ui/Modal";
 import { agoLabel } from "@/app/utils/date";
+import { onCardClick } from "@/app/components/ui/PageParts";
 import api from "../../api/api";
 
 import "react-toastify/dist/ReactToastify.css";
@@ -171,6 +173,7 @@ export default function Avisos() {
         <MenuLateral />
         <div className="app-content">
           <div className="wrap">
+            <AssinaturaAviso />
             <nav className="crumb" aria-label="Navegação">
               <Link href="/pages/inicio">Início</Link><span aria-hidden="true">&gt;</span>
               <Link href="/pages/eventos">Eventos</Link><span aria-hidden="true">&gt;</span>
@@ -215,7 +218,7 @@ export default function Avisos() {
                 {lista.map((a) => {
                   const tag = tagDe(ehMatriz(a));
                   return (
-                    <article key={a.id_aviso} className="card xc">
+                    <article key={a.id_aviso} className="card xc clickable" onClick={onCardClick(() => { setSelecionado(a); setModal("det"); })}>
                       <div className="xc-head">
                         <span className={tag.cls}>{tag.label}</span>
                         {podeEditar(a) && (

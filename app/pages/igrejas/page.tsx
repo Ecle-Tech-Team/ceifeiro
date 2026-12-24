@@ -18,17 +18,17 @@ import "react-toastify/dist/ReactToastify.css";
 interface Igreja { id_igreja: number; nome: string; cnpj: string; data_fundacao: string; ministerio: string; setor: string; cep: string; endereco: string; bairro: string; cidade: string; id_matriz: number | null }
 interface Situacao { id_igreja: number; total_pastores: number; pastor_nome: string | null; convite_expira_em: string | null }
 type Sort = "nome" | "cidade" | "recent";
-type Aba = "membros" | "obreiros" | "departamentos";
+type Aba = "membros" | "ceifeiros" | "departamentos";
 
 const SORTS: [Sort, string][] = [["nome", "Nome A-Z"], ["cidade", "Cidade"], ["recent", "Adicionadas recentemente"]];
-const ABAS: [Aba, string][] = [["membros", "Membros"], ["obreiros", "Obreiros"], ["departamentos", "Departamentos"]];
-const COLS = { membros: ["Nome", "Código", "Celular", "Nascimento"], obreiros: ["Nome", "Email", "Cargo", "Nascimento"], departamentos: ["Nome", "Fundação", "Congresso", "Membros"] };
-const ROTAS = { membros: "/membro/matriz/", obreiros: "/cadastro/matriz/", departamentos: "/departamento/matriz/" };
+const ABAS: [Aba, string][] = [["membros", "Membros"], ["ceifeiros", "Ceifeiros"], ["departamentos", "Departamentos"]];
+const COLS = { membros: ["Nome", "Código", "Celular", "Nascimento"], ceifeiros: ["Nome", "Email", "Cargo", "Nascimento"], departamentos: ["Nome", "Fundação", "Congresso", "Membros"] };
+const ROTAS = { membros: "/membro/matriz/", ceifeiros: "/cadastro/matriz/", departamentos: "/departamento/matriz/" };
 
 type Linha = Record<string, string | number | null>;
 const linhaDe = (aba: Aba, r: Linha): string[] => aba === "membros"
   ? [String(r.nome ?? ""), String(r.cod_membro ?? ""), displayPhone(r.numero as string) || "—", brDate(r.birth as string)]
-  : aba === "obreiros"
+  : aba === "ceifeiros"
     ? [String(r.nome ?? ""), String(r.email ?? ""), String(r.cargo ?? ""), brDate(r.birth as string)]
     : [String(r.nome ?? ""), brDate(r.birth as string) || "—", brDate(r.data_congresso as string) || "—", r.qtd_membros != null ? String(r.qtd_membros) : "—"];
 
@@ -80,7 +80,7 @@ export default function Igrejas() {
     <PageShell
       crumbs={[{ label: "Início", href: "/pages/inicio" }, { label: "Membros", href: "/pages/membros" }, { label: "Igrejas" }]}
       title="Igrejas"
-      titleLinks={[{ label: "Membros", href: "/pages/membros" }, { label: "Obreiros", href: "/pages/obreiros" }, { label: "Departamentos", href: "/pages/departamentos" }]}
+      titleLinks={[{ label: "Membros", href: "/pages/membros" }, { label: "Ceifeiros", href: "/pages/ceifeiros" }, { label: "Departamentos", href: "/pages/departamentos" }]}
       after={(
         <>
           <Modal open={!!sel} onClose={() => setSel(null)} size="wide" title="Detalhes da igreja" subtitle={sel ? `CNPJ ${sel.cnpj}` : ""}>

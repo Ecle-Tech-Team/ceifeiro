@@ -3,14 +3,14 @@ import React, { useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { ArrowLeft, Check, CircleAlert, Eye, EyeOff } from 'lucide-react';
-import logo from '@/public/images/icon.png';
+import logo from '@/public/marca/svg/ceifeiro-logo.svg';
 
 // Moldura das telas de acesso: fundo branco, logo no topo e conteúdo centralizado.
 export function AuthShell({ wide = false, back, children, after }: { wide?: boolean; back?: { href: string; label: string }; children: React.ReactNode; after?: React.ReactNode }) {
   return (
     <main className="au">
       <div className="au-main">
-        <div className="au-logo"><Image src={logo} alt="" width={44} height={44} priority /><span>OBREIRO<br />DIGITAL</span></div>
+        <div className="au-logo"><Image src={logo} alt="Ceifeiro" width={168} height={45} priority /></div>
         <div className={`au-body${wide ? ' wide' : ''}`}>
           {back && <Link href={back.href} className="au-back"><ArrowLeft className="i" aria-hidden="true" />{back.label}</Link>}
           {children}

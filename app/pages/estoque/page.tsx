@@ -206,7 +206,7 @@ export default function Estoque() {
       </div>
 
       <div className="list-bar">
-        <div className="tabs" role="tablist" aria-label="Filtrar por categoria" style={{ background: "#e9edf5" }}>
+        <div className="tabs" role="tablist" aria-label="Filtrar por categoria" style={{ background: "#EFEADF" }}>
           {tabs.map(([k, label, n]) => <button key={k} type="button" role="tab" className={cat === k ? "on" : ""} aria-selected={cat === k} onClick={() => setCat(k)}>{label} · {n}</button>)}
         </div>
         <span className="list-n">{lista.length} {lista.length === 1 ? "produto" : "produtos"}</span>

@@ -2,13 +2,16 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { toast, ToastContainer } from "react-toastify";
-import { Cake, Calendar, Hash, Pencil, Phone, Plus, Sparkles, Trash2, UserPlus, Users } from "lucide-react";
+import { Cake, Calendar, Download, Hash, IdCard, Pencil, Phone, Plus, ShieldCheck, Sparkles, Trash2, Upload, UserPlus, UserRound, Users } from "lucide-react";
 
 import { ConfirmDialog, EditRow, Modal, ViewRow } from "@/app/components/ui/Modal";
+import ImportarMembros from "@/app/components/importacao/ImportarMembros";
+import CarteirinhaModal from "@/app/components/carteirinha/Carteirinha";
 import { apiMessage, initials, PageShell, Pager, SearchBox, SortMenu } from "@/app/components/ui/PageParts";
 import { birthday, brDate } from "@/app/utils/date";
 import { displayPhone, formatPhone, isValidPhone } from "@/app/utils/phone";
 import { isMatriz } from "@/app/utils/auth";
+import { baixarDadosMembro, CampoResponsavel, CamposConsentimento, hojeIso, menorDeIdade, textoConsentimento, type Forma } from "@/app/components/lgpd/consentimento";
 import api from "../../api/api";
 
 import "react-toastify/dist/ReactToastify.css";
@@ -22,14 +25,17 @@ interface Membro {
   novo_convertido: "Sim" | "Não";
   id_departamento: number | null;
   id_igreja: number;
+  responsavel?: string | null;
+  consentimento_em?: string | null;
+  consentimento_forma?: string | null;
 }
 interface Departamento { id_departamento: number; nome: string }
 
 type Sort = "recent" | "oldest" | "name-asc" | "name-desc" | "niver";
-type Form = { cod: string; nome: string; tel: string; nasc: string; dep: string; novo: "Sim" | "Não" };
+type Form = { cod: string; nome: string; tel: string; nasc: string; dep: string; novo: "Sim" | "Não"; forma: Forma | ""; em: string; resp: string };
 
 const SORTS: [Sort, string][] = [["recent", "Adicionados recentemente"], ["oldest", "Adicionados antigamente"], ["name-asc", "Nome A-Z"], ["name-desc", "Nome Z-A"], ["niver", "Aniversário (jan → dez)"]];
-const vazio: Form = { cod: "", nome: "", tel: "", nasc: "", dep: "", novo: "Não" };
+const vazio = (): Form => ({ cod: "", nome: "", tel: "", nasc: "", dep: "", novo: "Não", forma: "", em: hojeIso(), resp: "" });
 const POR_PAGINA = 10;
 const toastConfig = { position: "top-center" as const, autoClose: 1800, theme: "colored" as const };
 const COLS = "minmax(0, 2.2fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr)";
@@ -42,11 +48,14 @@ export default function Membros() {
   const [pagina, setPagina] = useState(1);
   const [matriz, setMatriz] = useState(false);
 
-  const [modal, setModal] = useState<"det" | "form" | null>(null);
+  const [modal, setModal] = useState<"det" | "form" | "cart" | null>(null);
   const [sel, setSel] = useState<Membro | null>(null);
   const [form, setForm] = useState<Form>(vazio);
+  const [pastor, setPastor] = useState(false);
+  const [exportando, setExportando] = useState(false);
   const [salvando, setSalvando] = useState(false);
   const [paraExcluir, setParaExcluir] = useState<Membro | null>(null);
+  const [importando, setImportando] = useState(false);
 
   const nomeDep = useCallback((id: number | null) => departamentos.find((d) => d.id_departamento === id)?.nome || "", [departamentos]);
 
@@ -64,6 +73,7 @@ export default function Membros() {
 
   useEffect(() => {
     setMatriz(isMatriz());
+    setPastor(["Pastor", "Pastor Matriz"].includes(sessionStorage.getItem("cargo") ?? ""));
     void carregar();
     api.get("/departamento").then(({ data }) => setDepartamentos(Array.isArray(data) ? data : [])).catch(() => setDepartamentos([]));
   }, [carregar]);
@@ -87,10 +97,12 @@ export default function Membros() {
   useEffect(() => { setPagina(1); }, [busca, ordem]);
   const visiveis = lista.slice((pagina - 1) * POR_PAGINA, pagina * POR_PAGINA);
 
-  const novo = () => { setSel(null); setForm(vazio); setModal("form"); };
+  const novo = () => { setSel(null); setForm(vazio()); setModal("form"); };
   const editar = () => {
     if (!sel) return;
-    setForm({ cod: sel.cod_membro || "", nome: sel.nome || "", tel: formatPhone(sel.numero), nasc: (sel.birth || "").slice(0, 10), dep: sel.id_departamento ? String(sel.id_departamento) : "", novo: sel.novo_convertido === "Sim" ? "Sim" : "Não" });
+    setForm({ cod: sel.cod_membro || "", nome: sel.nome || "", tel: formatPhone(sel.numero), nasc: (sel.birth || "").slice(0, 10), dep: sel.id_departamento ? String(sel.id_departamento) : "", novo: sel.novo_convertido === "Sim" ? "Sim" : "Não",
+      forma: (["assinado", "verbal", "online"].includes(sel.consentimento_forma ?? "") ? sel.consentimento_forma : "") as Forma | "",
+      em: (sel.consentimento_em || "").slice(0, 10) || hojeIso(), resp: sel.responsavel || "" });
     setModal("form");
   };
   const fechar = () => { setModal(null); setSel(null); };
@@ -101,7 +113,12 @@ export default function Membros() {
     event?.preventDefault();
     if (!form.nome.trim() || !form.cod.trim() || !form.nasc) return void toast.warn("Preencha nome, código e nascimento.", toastConfig);
     if (form.tel.trim() && !isValidPhone(form.tel)) return void toast.warn("Celular inválido. Use DDD + número, por exemplo (11) 98765-4321.", toastConfig);
-    const dados = { cod_membro: form.cod.trim(), nome: form.nome.trim(), numero: form.tel.trim(), birth: form.nasc, novo_convertido: form.novo, id_departamento: form.dep ? Number(form.dep) : null };
+    // Cadastro novo exige o consentimento; na edição, sem escolher forma mantém o registro atual (ex.: importação).
+    if (!sel && !form.forma) return void toast.warn("Registre como a pessoa consentiu com o uso dos dados.", toastConfig);
+    if (form.forma && !form.em) return void toast.warn("Informe a data do consentimento.", toastConfig);
+    if (form.forma && menorDeIdade(form.nasc) && !form.resp.trim()) return void toast.warn("Menor de 12 anos: informe o responsável que autorizou.", toastConfig);
+    const dados = { cod_membro: form.cod.trim(), nome: form.nome.trim(), numero: form.tel.trim(), birth: form.nasc, novo_convertido: form.novo, id_departamento: form.dep ? Number(form.dep) : null,
+      ...(form.forma ? { consentimento_em: form.em, consentimento_forma: form.forma } : {}), responsavel: form.resp.trim() || null };
     setSalvando(true);
     try {
       if (sel) {
@@ -123,6 +140,20 @@ export default function Membros() {
     }
   }
 
+  async function exportarDados() {
+    if (!sel) return;
+    setExportando(true);
+    try {
+      const { data } = await api.get(`/membro/${sel.id_membro}/dados`);
+      baixarDadosMembro(data);
+      toast.success("Planilha com os dados do membro baixada.", toastConfig);
+    } catch (error) {
+      toast.error(apiMessage(error, "Não foi possível exportar os dados."), toastConfig);
+    } finally {
+      setExportando(false);
+    }
+  }
+
   async function excluir() {
     if (!paraExcluir) return;
     try {
@@ -137,7 +168,7 @@ export default function Membros() {
     }
   }
 
-  const titleLinks = [{ label: "Obreiros", href: "/pages/obreiros" }, { label: "Departamentos", href: "/pages/departamentos" }, ...(matriz ? [{ label: "Igrejas", href: "/pages/igrejas" }] : [])];
+  const titleLinks = [{ label: "Ceifeiros", href: "/pages/ceifeiros" }, { label: "Departamentos", href: "/pages/departamentos" }, ...(matriz ? [{ label: "Igrejas", href: "/pages/igrejas" }] : []), { label: "Aniversariantes do mês", href: "/pages/aniversariantes" }];
 
   return (
     <PageShell
@@ -158,11 +189,21 @@ export default function Membros() {
                     <ViewRow icon={Phone} label="Celular">{displayPhone(sel.numero) || "—"}</ViewRow>
                     <ViewRow icon={Calendar} label="Nascimento">{brDate(sel.birth)} · {birthday(sel.birth).texto.split("· ")[1]}</ViewRow>
                     <ViewRow icon={Users} label="Departamento">{nomeDep(sel.id_departamento) || "Sem departamento"}</ViewRow>
+                    {sel.responsavel && <ViewRow icon={UserRound} label="Responsável">{sel.responsavel}</ViewRow>}
+                    <ViewRow icon={ShieldCheck} label="Consentimento">{textoConsentimento(sel.consentimento_em, sel.consentimento_forma) ?? <span className="tag tag-and">Sem registro</span>}</ViewRow>
                   </div>
+                  {pastor && (
+                    <button type="button" className="lnk-acao" onClick={exportarDados} disabled={exportando}>
+                      <Download className="i s16" aria-hidden="true" />{exportando ? "Gerando planilha…" : "Exportar dados do membro (.xlsx)"}
+                    </button>
+                  )}
                 </div>
-                <div className="mx-f split">
+                <div className="mx-f split acoes">
                   <button type="button" className="btn dng-g" onClick={() => setParaExcluir(sel)}><Trash2 className="i s18" aria-hidden="true" />Excluir</button>
-                  <button type="button" className="btn pri" onClick={editar}><Pencil className="i s18" aria-hidden="true" />Editar</button>
+                  <div className="mx-f-g">
+                    <button type="button" className="btn" onClick={() => setModal("cart")}><IdCard className="i s18" aria-hidden="true" />Carteirinha</button>
+                    <button type="button" className="btn pri" onClick={editar}><Pencil className="i s18" aria-hidden="true" />Editar</button>
+                  </div>
                 </div>
               </>
             )}
@@ -191,6 +232,9 @@ export default function Membros() {
                     ))}
                   </div>
                 </EditRow>
+                <CamposConsentimento id="f-cons" forma={form.forma} em={form.em} importado={sel?.consentimento_forma === "importacao"}
+                  onForma={(v) => setForm((f) => ({ ...f, forma: v }))} onEm={(v) => setForm((f) => ({ ...f, em: v }))} />
+                {(menorDeIdade(form.nasc) || form.resp) && <CampoResponsavel id="f-resp" valor={form.resp} onChange={(v) => setForm((f) => ({ ...f, resp: v }))} />}
               </div>
             </div>
             <div className="mx-f">
@@ -204,8 +248,10 @@ export default function Membros() {
             onCancel={() => setParaExcluir(null)}
             onConfirm={excluir}
             title="Excluir membro?"
-            message={<>“{paraExcluir?.nome}” será removido da lista de membros. Essa ação não pode ser desfeita.</>}
+            message={<>“{paraExcluir?.nome}” será removido da lista de membros. As contribuições continuam no financeiro, sem o nome; descrições digitadas à mão não mudam. Essa ação não pode ser desfeita.</>}
           />
+          <CarteirinhaModal id_membro={modal === "cart" && sel ? sel.id_membro : null} nome={sel?.nome ?? ""} onVoltar={() => setModal("det")} onClose={fechar} />
+          <ImportarMembros open={importando} onClose={() => setImportando(false)} onImportado={() => void carregar()} />
           <ToastContainer />
         </>
       )}
@@ -213,12 +259,13 @@ export default function Membros() {
       <div className="toolbar">
         <SearchBox value={busca} onChange={setBusca} placeholder="Pesquisar membros..." />
         <SortMenu options={SORTS} value={ordem} onChange={setOrdem} />
+        <button type="button" className="btn imp-btn" onClick={() => setImportando(true)}><Upload className="i s20" aria-hidden="true" />Importar planilha</button>
         <button type="button" className="btn-add" onClick={novo}><Plus className="i s20" aria-hidden="true" />Novo Membro</button>
       </div>
 
       {lista.length === 0 ? (
         <div className="card empty">
-          <div style={{ display: "grid", placeItems: "center", width: 64, height: 64, margin: "0 auto 12px", borderRadius: 999, background: "#eff6ff", color: "#5271FF" }}><UserPlus className="i s32" aria-hidden="true" /></div>
+          <div style={{ display: "grid", placeItems: "center", width: 64, height: 64, margin: "0 auto 12px", borderRadius: 999, background: "#EAF2EE", color: "#2D6A4F" }}><UserPlus className="i s32" aria-hidden="true" /></div>
           <h3 className="t1" style={{ fontSize: 20, color: "#1f2937" }}>Nenhum membro encontrado</h3>
           <p style={{ marginTop: 6 }}>{busca ? "Tente ajustar sua busca" : "Cadastre o primeiro membro da igreja"}</p>
         </div>

@@ -1,36 +1,29 @@
-This is a [Next.js](https://nextjs.org/) project bootstrapped with [`create-next-app`](https://github.com/vercel/next.js/tree/canary/packages/create-next-app).
+# Ceifeiro
 
-## Getting Started
+Sistema de gerenciamento de igrejas: membros, obreiros, eventos, avisos, estoque, pedidos,
+financeiro e visitantes, com uma matriz e suas filiais. Este repositório é o site (Next.js 15).
+A API fica em [`obreiro-digital-api`](https://github.com/Ecle-Tech-Team/obreiro-digital-api).
 
-First, run the development server:
+- **Pastor:** telas com menu lateral em `app/pages/<tela>`.
+- **Obreiro:** telas de celular em `app/pages/<tela>Mobile`, que também funcionam no computador.
+- **Apresentação:** `app/pages/apresentacao`, slides da agenda e dos avisos para a TV da igreja.
+
+## Rodar localmente
+
+O jeito mais simples sobe o site, a API e o banco com dados de teste. O passo a passo está em
+`docs/LOCAL.md`, no repositório da API.
+
+Só o site, apontando para uma API que já esteja rodando:
 
 ```bash
+echo NEXT_PUBLIC_API_URL=http://localhost:8088/api > .env.local
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Marca e estilos
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
-
-This project uses [`next/font`](https://nextjs.org/docs/basic-features/font-optimization) to automatically optimize and load Inter, a custom Google Font.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js/) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/deployment) for more details.
+- `MARCA.md`: logo, cores e regras de uso da marca Ceifeiro. Os arquivos ficam em `public/marca/`.
+- `app/globals.css`: tokens do Tailwind (`bg-marca`, `text-marca`, `bg-marca-claro`, `bg-marca-escuro`, `bg-fundo`).
+- `app/styles/od.css`: classes das telas redesenhadas, copiadas do canvas de design.
+- `app/styles/marca.css`: as cores da marca (verde Floresta, branco e creme) como variáveis CSS.

@@ -3,6 +3,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ChevronDown, ChevronLeft, ChevronRight, Filter, Search } from 'lucide-react';
 import MenuLateral from '@/app/components/menuLateral/menuLateral';
+import AssinaturaAviso from '@/app/components/assinatura/AssinaturaAviso';
 
 // Fecha menus suspensos ao clicar fora.
 export function useClickOutside(ref: React.RefObject<HTMLElement | null>, onOutside: () => void) {
@@ -16,13 +17,13 @@ export function useClickOutside(ref: React.RefObject<HTMLElement | null>, onOuts
 type Crumb = { label: string; href?: string };
 
 // Estrutura das telas do Pastor: menu lateral, trilha, título (com menu opcional) e conteúdo.
-export function PageShell({ crumbs, title, titleLinks, titleExtra, titleAside, children, after }: {
-  crumbs: Crumb[]; title: string; titleLinks?: Crumb[]; titleExtra?: React.ReactNode; titleAside?: React.ReactNode; children: React.ReactNode; after?: React.ReactNode;
+export function PageShell({ crumbs, title, subtitle, titleLinks, titleExtra, titleAside, children, after }: {
+  crumbs: Crumb[]; title: string; subtitle?: React.ReactNode; titleLinks?: Crumb[]; titleExtra?: React.ReactNode; titleAside?: React.ReactNode; children: React.ReactNode; after?: React.ReactNode;
 }) {
   const [aberto, setAberto] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useClickOutside(ref, useCallback(() => setAberto(false), []));
-  const titleRow = (
+  const linha = (
     <div className="ttl-row" ref={ref}>
       <h1 className="ptitle">{title}</h1>
       {titleExtra}
@@ -36,12 +37,14 @@ export function PageShell({ crumbs, title, titleLinks, titleExtra, titleAside, c
       )}
     </div>
   );
+  const titleRow = subtitle ? <div>{linha}<p className="psub">{subtitle}</p></div> : linha;
   return (
     <div className="min-h-screen bg-fundo">
       <div className="flex flex-col lg:flex-row">
         <MenuLateral />
         <div className="app-content">
           <div className="wrap">
+            <AssinaturaAviso />
             <nav className="crumb" aria-label="Navegação">
               {crumbs.map((c, i) => (
                 <React.Fragment key={c.label}>
@@ -51,7 +54,7 @@ export function PageShell({ crumbs, title, titleLinks, titleExtra, titleAside, c
               ))}
             </nav>
             {titleAside ? (
-              <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 16 }}>
+              <div style={{ display: "flex", flexWrap: "wrap", alignItems: subtitle ? "flex-end" : "center", justifyContent: "space-between", gap: 16 }}>
                 {titleRow}
                 {titleAside}
               </div>
@@ -118,6 +121,18 @@ export function initials(nome?: string | null) {
   const partes = String(nome ?? '').trim().split(/\s+/).filter(Boolean);
   if (!partes.length) return '?';
   return ((partes[0][0] || '') + (partes.length > 1 ? partes[partes.length - 1][0] : '')).toUpperCase();
+}
+
+// Cartão inteiro clicável com o mouse. O botão "Ver detalhes" continua sendo o caminho pelo
+// teclado e por leitores de tela; cliques em botões/links internos (ex.: excluir) e seleção de
+// texto não abrem os detalhes.
+// Use com a classe "clickable" no cartão (cursor de mão).
+export function onCardClick(abrir: () => void) {
+  return (event: React.MouseEvent<HTMLElement>) => {
+    if ((event.target as HTMLElement).closest('button, a, input, select, textarea, label')) return;
+    if (window.getSelection()?.toString()) return;
+    abrir();
+  };
 }
 
 // Mensagem de erro da API, quando houver.

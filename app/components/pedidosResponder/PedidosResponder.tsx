@@ -27,7 +27,7 @@ type Acao = { pedido: PedidoRecebido; tipo: 'Entregue' | 'Recusado' };
 // (os pedidos de uma filial são respondidos pela matriz). A API confere de novo.
 export function podeResponderPedidos(cargo: string | null, idMatriz: string | null) {
   const ehFilial = !!idMatriz && idMatriz !== 'null' && idMatriz !== 'undefined';
-  return !ehFilial && (cargo === 'Pastor' || cargo === 'Pastor Matriz' || cargo === 'Obreiro Matriz');
+  return !ehFilial && (cargo === 'Pastor' || cargo === 'Pastor Matriz' || cargo === 'Ceifeiro Matriz');
 }
 
 export const situacaoTag = (status?: string | null) =>

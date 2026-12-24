@@ -101,7 +101,7 @@ export default function ModalMovimentacao({
           <label className="block mb-2 text1 text-black">Nova Igreja</label>
 
           <select
-            className="min-h-11 w-full text-base sm:text-lg text-gray-600 px-4 text2 text-left rounded-xl border focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
+            className="min-h-11 w-full text-base sm:text-lg text-gray-600 px-4 text2 text-left rounded-xl border focus:outline-none focus:ring-2 focus:ring-marca cursor-pointer"
             value={novaIgreja}
             onChange={(e) => setNovaIgreja(e.target.value)}
           >
@@ -126,7 +126,7 @@ export default function ModalMovimentacao({
             <button
               type="submit"
               disabled={loading}
-              className="bg-azul text-white px-4 py-2 rounded hover:bg-blue-600"
+              className="bg-marca text-white px-4 py-2 rounded hover:bg-marca-escuro"
             >
               {loading ? "Movendo..." : "Mover"}
             </button>

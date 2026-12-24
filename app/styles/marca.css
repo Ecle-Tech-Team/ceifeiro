@@ -1,0 +1,6 @@
+/* Marca Ceifeiro: cores do logo. Guia completo em MARCA.md (raiz do repositório). */
+:root {
+  --marca-verde: #2D6A4F;   /* verde Floresta: logo inteiro e fundo do ícone */
+  --marca-branco: #FFFFFF;  /* logo negativo e desenho do ícone */
+  --marca-creme: #FBF7EE;   /* fundo das telas (não entra no logo) */
+}

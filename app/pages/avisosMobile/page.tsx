@@ -1,637 +1,133 @@
 "use client";
-import { AddButton, AppModal, FilterButton, PageTitle, SearchField } from '@/app/components/shared/MemberStyle';
-import React, { useState, useEffect, useRef } from "react";
-import { ChevronDown, Search, X } from "lucide-react";
-import api from "@/app/api/api";
-import MenuInferior from "@/app/components/menuInferior/menuInferior";
-import MenuSuperior from "@/app/components/menuSuperior/menuSuperior";
-import AvisosCardMobile from "@/app/components/avisosCardMobile/avisosCardMobile";
-import { format } from "date-fns";
-import Link from "next/link";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { toast, ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
+import { Calendar, ChevronRight, Plus } from "lucide-react";
+
+import { MobileSearch, MobileShell, MobileTitle, normalizar } from "@/app/components/mobile/MobileParts";
+import { SortMenu, apiMessage } from "@/app/components/ui/PageParts";
+import { Modal, ViewRow } from "@/app/components/ui/Modal";
+import api from "@/app/api/api";
 
 interface Aviso {
   id_aviso: number;
   titulo: string;
   conteudo: string;
-  data_criacao: string;
+  data_criacao?: string;
   is_global?: 0 | 1 | boolean;
-  id_matriz?: number | null;
   tipo_aviso?: "matriz" | "local";
 }
 
-export default function avisosMobile() {
+type Ordem = "recent" | "oldest" | "name-asc" | "name-desc" | "data";
+const ORDENS: [Ordem, string][] = [["recent", "Adicionados recentemente"], ["oldest", "Adicionados antigamente"], ["name-asc", "Nome A-Z"], ["name-desc", "Nome Z-A"], ["data", "Data de criação"]];
+const daMatriz = (a: Aviso) => a.tipo_aviso === "matriz" || a.is_global === true || a.is_global === 1;
+const tag = (a: Aviso) => (daMatriz(a) ? { cls: "tag tag-mat", label: "Aviso da Matriz" } : { cls: "tag tag-loc", label: "Aviso Local" });
+// data_criacao é DATETIME: "2026-11-17 10:00:00" ou ISO.
+const dataBr = (v?: string) => { const m = String(v ?? "").match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${m[3]}/${m[2]}/${m[1]}` : ""; };
+
+export default function AvisosMobile() {
   const [avisos, setAvisos] = useState<Aviso[]>([]);
-  const [titulo, setTitulo] = useState<string>("");
-  const [conteudo, setConteudo] = useState<string>("");
-  const [tipoAviso, setTipoAviso] = useState<"local" | "matriz">("local");
-  const [editTitulo, setEditTitulo] = useState<string>("");
-  const [editConteudo, setEditConteudo] = useState<string>("");
+  const [carregado, setCarregado] = useState(false);
+  const [termo, setTermo] = useState("");
+  const [ordem, setOrdem] = useState<Ordem>("recent");
+  const [aberto, setAberto] = useState<Aviso | null>(null);
+  const [novo, setNovo] = useState(false);
+  const [titulo, setTitulo] = useState("");
+  const [conteudo, setConteudo] = useState("");
+  const [enviando, setEnviando] = useState(false);
 
-  const [selectedAviso, setSelectedAviso] = useState<Aviso | null>(null);
-
-  const [modalType, setModalType] = useState<"new" | "edit" | null>(null);
-  const [modalIsOpen, setModalIsOpen] = useState(false);
-
-  const [searchTerm, setSearchTerm] = useState("");
-  const [allAvisos, setAllAvisos] = useState<Aviso[]>([]); // Lista completa
-  const [filteredAvisos, setFilteredAvisos] = useState<Aviso[]>([]); // Lista filtrada
-
-  const [isDropdownOpen, setIsDropdownOpen] = useState(false);
-  const dropdownRef = useRef<HTMLDivElement>(null);
-
-  const toggleDropdown = () => {
-    setIsDropdownOpen(!isDropdownOpen);
-  };
-
-  const handleClickOutside = (event: MouseEvent) => {
-    if (
-      dropdownRef.current &&
-      !dropdownRef.current.contains(event.target as Node)
-    ) {
-      setIsDropdownOpen(false);
-    }
-  };
-
-  useEffect(() => {
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => {
-      document.removeEventListener("mousedown", handleClickOutside);
-    };
-  }, []);
-
-  const [cargoUsuario, setCargoUsuario] = useState<string | null>(null);
-  const [idIgreja, setIdIgreja] = useState<string | null>(null);
-  const [idMatriz, setIdMatriz] = useState<string | null>(null);
-
-  useEffect(() => {
-    const cargo = sessionStorage.getItem("cargo");
-    const id_igreja = sessionStorage.getItem("id_igreja");
-    const id_matriz = sessionStorage.getItem("id_matriz");
-    setCargoUsuario(cargo);
-    setIdIgreja(id_igreja);
-    setIdMatriz(id_matriz);
-  }, []);
-
-  const isReadOnlyAviso = selectedAviso?.id_matriz !== null && cargoUsuario !== "Obreiro Matriz";
-
-  useEffect(() => {
-    const fetchUserData = async () => {
-      try {
-        const id_igreja = sessionStorage.getItem("id_igreja");
-
-        const avisoResponse = await api.get(`/avisos/matriz/${id_igreja}`);
-        setAllAvisos(avisoResponse.data);
-        setFilteredAvisos(avisoResponse.data);
-      } catch (error) {
-        console.error("Error fetching user data:", error);
-      }
-    };
-
-    fetchUserData();
-  }, []);
-
-  const handleSearch = (term: string) => {
-    setSearchTerm(term);
-
-    if (term.trim() === "") {
-      setFilteredAvisos(allAvisos);
-      return;
-    }
-
-    const lowercasedTerm = term.toLowerCase();
-
-    const filtered = allAvisos.filter((aviso) => {
-      // Converte todos os campos para string antes de verificar
-      const nomeStr = aviso.titulo ? aviso.titulo.toString().toLowerCase() : "";
-      const codStr = aviso.conteudo
-        ? aviso.conteudo.toString().toLowerCase()
-        : "";
-      const numeroStr = aviso.data_criacao ? aviso.data_criacao.toString() : "";
-
-      return (
-        nomeStr.includes(lowercasedTerm) ||
-        codStr.includes(lowercasedTerm) ||
-        numeroStr.includes(lowercasedTerm)
-      );
-    });
-
-    setFilteredAvisos(filtered);
-  };
-
-  const [isFilterOpen, setIsFilterOpen] = useState(false);
-  const [sortCriteria, setSortCriteria] = useState<
-    "recent" | "oldest" | "name-asc" | "name-desc" | "birth"
-  >("recent");
-
-  const sortAvisos = (avisos: Aviso[]) => {
-    const sorted = [...avisos];
-
-    switch (sortCriteria) {
-      case "recent":
-        // Adicionados recentemente (maior ID primeiro)
-        return sorted.sort((a, b) => b.id_aviso - a.id_aviso);
-
-      case "oldest":
-        // Adicionados há mais tempo (menor ID primeiro)
-        return sorted.sort((a, b) => a.id_aviso - b.id_aviso);
-
-      case "name-asc":
-        // Ordem alfabética A-Z
-        return sorted.sort((a, b) => a.titulo.localeCompare(b.titulo));
-
-      case "name-desc":
-        // Ordem alfabética Z-A
-        return sorted.sort((a, b) => b.titulo.localeCompare(a.titulo));
-
-      case "birth":
-        // Por data de nascimento (mais jovens primeiro)
-        return sorted.sort(
-          (a, b) =>
-            new Date(b.data_criacao).getTime() -
-            new Date(a.data_criacao).getTime()
-        );
-
-      default:
-        return sorted;
-    }
-  };
-
-  const sortedAvisos = sortAvisos(filteredAvisos);
-
-  const [searchModalIsOpen, setSearchModalIsOpen] = useState(false);
-
-  const openModal = (type: "new" | "edit", aviso?: Aviso) => {
-    setModalType(type);
-    if (type === "new") {
-      setTitulo("");
-      setConteudo("");
-    } else if (type === "edit" && aviso) {
-      setSelectedAviso(aviso);
-      setEditTitulo(aviso.titulo);
-      setEditConteudo(aviso.conteudo);
-    }
-    setModalIsOpen(true);
-  };
-
-  const closeModal = () => {
-    setModalIsOpen(false);
-    setModalType(null);
-    setSelectedAviso(null);
-    setEditTitulo("");
-    setEditConteudo("");
-  };
-
-  const handleRegister = async () => {
-    if (!titulo || !conteudo) {
-      toast.warn("Todos os campos devem ser preenchidos!", {
-        position: "top-center",
-        autoClose: 1500,
-        hideProgressBar: false,
-        closeOnClick: true,
-        pauseOnHover: true,
-        draggable: true,
-        progress: undefined,
-        theme: "colored",
-      });
-
-      return;
-    }
+  const carregar = useCallback(async () => {
     try {
-      const body: any = { titulo, conteudo }
-      if (tipoAviso === "matriz" && cargoUsuario === "Pastor Matriz") {
-          body.is_global = true;
-          body.id_matriz = idMatriz ?? idIgreja; // fallback
-        } else {
-          body.is_global = false;
-          body.id_matriz = null;
-        }
-      await api.post("/avisos", body);
-
-      toast.success("Aviso cadastrado com sucesso!", {
-        position: "top-center",
-        autoClose: 1500,
-        hideProgressBar: false,
-        closeOnClick: true,
-        pauseOnHover: true,
-        draggable: true,
-        progress: undefined,
-        theme: "colored",
-      });
-
-      setTimeout(() => window.location.reload(), 1500);
-    } catch (error) {
-      toast.error("Erro no cadastro, Tente novamente.", {
-        position: "top-center",
-        autoClose: 1500,
-        hideProgressBar: false,
-        closeOnClick: true,
-        pauseOnHover: true,
-        draggable: true,
-        progress: undefined,
-        theme: "colored",
-      });
+      const { data } = await api.get(`/avisos/matriz/${sessionStorage.getItem("id_igreja")}`);
+      setAvisos(Array.isArray(data) ? data : []);
+    } catch {
+      setAvisos([]);
+    } finally {
+      setCarregado(true);
     }
-  };
+  }, []);
+  useEffect(() => { void carregar(); }, [carregar]);
 
-  const handleUpdate = async () => {
-    if (!selectedAviso || !editTitulo || !editConteudo) {
-      toast.warn("Todos os campos devem ser preenchidos!", {
-        position: "top-center",
-        autoClose: 1500,
-        hideProgressBar: false,
-        closeOnClick: true,
-        pauseOnHover: true,
-        draggable: true,
-        progress: undefined,
-        theme: "colored",
-      });
-      return;
-    }
+  const lista = useMemo(() => {
+    const q = normalizar(termo);
+    const filtrados = avisos.filter((a) => normalizar(`${a.titulo} ${a.conteudo} ${dataBr(a.data_criacao)}`).includes(q));
+    const cmp: Record<Ordem, (a: Aviso, b: Aviso) => number> = {
+      recent: (a, b) => b.id_aviso - a.id_aviso,
+      oldest: (a, b) => a.id_aviso - b.id_aviso,
+      "name-asc": (a, b) => a.titulo.localeCompare(b.titulo),
+      "name-desc": (a, b) => b.titulo.localeCompare(a.titulo),
+      data: (a, b) => String(b.data_criacao ?? "").localeCompare(String(a.data_criacao ?? "")),
+    };
+    return [...filtrados].sort(cmp[ordem]);
+  }, [avisos, termo, ordem]);
+
+  const abrirNovo = () => { setTitulo(""); setConteudo(""); setNovo(true); };
+  const publicar = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!titulo.trim() || !conteudo.trim()) return void toast.warn("Preencha o título e a mensagem.", { position: "top-center" });
+    setEnviando(true);
     try {
-      const dados = { titulo: editTitulo, conteudo: editConteudo };
-      await api.put(`/avisos/${selectedAviso.id_aviso}`, dados);
-      toast.success("Aviso cadastrado com sucesso!", {
-        position: "top-center",
-        autoClose: 1500,
-        hideProgressBar: false,
-        closeOnClick: true,
-        pauseOnHover: true,
-        draggable: true,
-        progress: undefined,
-        theme: "colored",
-      });
-      closeModal();
-      setAvisos(
-        avisos.map((a) =>
-          a.id_aviso === selectedAviso.id_aviso ? { ...a, ...dados } : a
-        )
-      );
-      setTimeout(() => window.location.reload(), 1500);
+      await api.post("/avisos", { titulo: titulo.trim(), conteudo: conteudo.trim(), is_global: false, id_matriz: null });
+      setNovo(false);
+      setOrdem("recent");
+      toast.success("Aviso publicado!", { position: "top-center", autoClose: 1500 });
+      await carregar();
     } catch (error) {
-      toast.error("Erro na atualização, Tente novamente.", {
-        position: "top-center",
-        autoClose: 1500,
-        hideProgressBar: false,
-        closeOnClick: true,
-        pauseOnHover: true,
-        draggable: true,
-        progress: undefined,
-        theme: "colored",
-      });
+      toast.error(apiMessage(error, "Não foi possível publicar o aviso."), { position: "top-center", autoClose: 4000 });
+    } finally {
+      setEnviando(false);
     }
   };
 
   return (
-    <main className="mobile-page">
-      <div>
-        <div>
-          <MenuSuperior />
-          <MenuInferior />
-        </div>
-
-        <div className="mobile-list-header">
-          <div className="relative" ref={dropdownRef}>
-            <button onClick={toggleDropdown} className="flex items-center gap-2">
-              <PageTitle>Avisos</PageTitle>
-              <ChevronDown
-                width={21}
-                height={21} aria-label="Arrow Icon"
-                className={`${
-                  isDropdownOpen ? "rotate-180" : ""
-                } transition-transform`}
-              />
-            </button>
-
-            {isDropdownOpen && (
-              <div className="mt-4 absolute bg-white shadow-lg rounded-lg z-50 w-52">
-                <Link
-                  href={"/../../pages/eventosMobile"}
-                  className="block text2 text-black text-xl p-3 rounded hover:bg-slate-200"
-                >
-                  Eventos
-                </Link>
-              </div>
-            )}
-          </div>
-          <div className="flex min-w-0">
-            <div className="relative">
-              <div className="mobile-list-controls">
-                {/* Botão de filtro */}
-                <div className="flex gap-2">
-                  <FilterButton
-                    onClick={() => setIsFilterOpen(!isFilterOpen)}
-
-                   />
-                </div>
-
-                {/* Campo de pesquisa */}
-                <div className="flex-1">
-                  <SearchField
-                    readOnly
-                    className="cursor-pointer"
-                    value={searchTerm}
-                    placeholder="Pesquisar avisos..."
-                    aria-label="Abrir pesquisa de avisos"
-                    onClick={() => setSearchModalIsOpen(true)}
-                    onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSearchModalIsOpen(true); } }}
-                  />
-                </div>
-
-                {/* Botão de novo pedido */}
-                <AddButton onClick={() => openModal("new")}>Novo Aviso</AddButton>
-
-                {/* Dropdown de filtros */}
-                {isFilterOpen && (
-                  <div className="od-filter-menu absolute right-100 top-16 mt-2 w-48 bg-white rounded-lg shadow-lg z-10">
-                    <button
-                      className={`block w-full text-left px-4 py-2 ${
-                        sortCriteria === "recent"
-                          ? "bg-blue-100 text-blue-500 text1"
-                          : "text-gray-800 hover:bg-gray-100 text1"
-                      }`}
-                      onClick={() => {
-                        setSortCriteria("recent");
-                        setIsFilterOpen(false);
-                      }}
-                    >
-                      Adicionados recentemente
-                    </button>
-
-                    <button
-                      className={`block w-full text-left px-4 py-2 ${
-                        sortCriteria === "oldest"
-                          ? "bg-blue-100 text-blue-500 text1"
-                          : "text-gray-800 hover:bg-gray-100 text1"
-                      }`}
-                      onClick={() => {
-                        setSortCriteria("oldest");
-                        setIsFilterOpen(false);
-                      }}
-                    >
-                      Adicionados antigamente
-                    </button>
-
-                    <button
-                      className={`block w-full text-left px-4 py-2 ${
-                        sortCriteria === "name-asc"
-                          ? "bg-blue-100 text-blue-500 text1"
-                          : "text-gray-800 hover:bg-gray-100 text1"
-                      }`}
-                      onClick={() => {
-                        setSortCriteria("name-asc");
-                        setIsFilterOpen(false);
-                      }}
-                    >
-                      Nome A-Z
-                    </button>
-
-                    <button
-                      className={`block w-full text-left px-4 py-2 ${
-                        sortCriteria === "name-desc"
-                          ? "bg-blue-100 text-blue-500 text1"
-                          : "text-gray-800 hover:bg-gray-100 text1"
-                      }`}
-                      onClick={() => {
-                        setSortCriteria("name-desc");
-                        setIsFilterOpen(false);
-                      }}
-                    >
-                      Nome Z-A
-                    </button>
-
-                    <button
-                      className={`block w-full text-left px-4 py-2 ${
-                        sortCriteria === "birth"
-                          ? "bg-blue-100 text-blue-500 text1"
-                          : "text-gray-800 hover:bg-gray-100 text1"
-                      }`}
-                      onClick={() => {
-                        setSortCriteria("birth");
-                        setIsFilterOpen(false);
-                      }}
-                    >
-                      Data do Pedido
-                    </button>
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div className="px-4">
-          <div className="bg-white shadow-xl rounded-xl mt-4 w-full min-w-0 max-h-[65vh] p-4 sm:p-6 overflow-y-auto">
-            <div className="grid grid-cols-1 gap-[3vh]">
-              {sortedAvisos.length === 0 ? (
-                <p className="text-center text-black text1 text-4xl mt-5 text-gray-4]">
-                  Nenhum aviso encontrado.
-                </p>
-              ) : (
-                sortedAvisos.map((aviso) => (
-                  <AvisosCardMobile
-                    key={aviso.id_aviso}
-                    titulo={aviso.titulo}
-                    conteudo={aviso.conteudo}
-                    data={format(new Date(aviso.data_criacao), "dd/MM/yyyy")}
-                    tipo_aviso={
-                      aviso.tipo_aviso ?? (aviso.is_global ? "matriz" : "local")
-                    }
-                    onClick={() => openModal("edit", aviso)}
-                  />
-                ))
-              )}
-            </div>
-          </div>
-        </div>
-
-        <AppModal
-          className="text-white flex flex-col bg-black bg-opacity-0"
-          isOpen={searchModalIsOpen}
-          onRequestClose={() => setSearchModalIsOpen(false)}
-          contentLabel="Pesquisar Pedidos"
-        >
-          <div className="flex flex-col justify-center self-center bg-white mt-[15vh] rounded-lg shadow-xl">
-            <div className="cursor-pointer flex place-content-start rounded-lg">
-              <X
-                onClick={() => setSearchModalIsOpen(false)}
-                width={40}
-                height={40} aria-label="close Icon"
-                className="bg-red-500 hover:bg-red-600 rounded-tl-lg"
-              />
-            </div>
-
-            <div className="flex flex-row gap-3 px-5 py-2 mt-3">
-              <SearchField
-                type="text"
-                placeholder="Digite o nome, categoria ou data..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-              />
-
-              <button
-                className="bg-azul px-4 py-1 rounded-lg"
-                onClick={() => {
-                  handleSearch(searchTerm);
-                  setSearchModalIsOpen(false);
-                }}
-              >
-                <Search width={23} height={20} aria-label="Pesquisar" />
-              </button>
-            </div>
-
-            <button
-              className="border-2 mx-5 mb-6 px-4 py-2 mt-2 rounded-lg text2 text-gray-600 text-lg"
-              onClick={() => {
-                setSearchTerm("");
-                setSearchModalIsOpen(false);
-                window.location.reload();
-              }}
-            >
-              Limpar
-            </button>
-          </div>
-        </AppModal>
-        {/* Modal Novo Aviso */}
-        <AppModal
-          className="text-white flex flex-col"
-          isOpen={modalIsOpen && modalType === "new"}
-          onRequestClose={closeModal}
-          contentLabel="Novo Aviso"
-        >
-          <div className="flex flex-col justify-center self-center bg-azul mt-[15vh] rounded-lg shadow-xl">
-            <div className="cursor-pointer flex place-content-end rounded-lg">
-              <X
-                onClick={closeModal}
-                width={40}
-                height={40} aria-label="close Icon"
-                className="bg-red-500 hover:bg-red-600 rounded-tr-lg"
-              />
-            </div>
-
-            <h2 className="text-white text1 text-4xl flex justify-center">
-              Novo Aviso
-            </h2>
-
-            <div className="flex flex-col px-10">
-              <label className="text-white text1 text-xl mt-5 mb-1">
-                Título
-              </label>
-              <input
-                type="text"
-                className="px-4 py-3 rounded-lg text2 text-slate-500"
-                placeholder="Digite o título..."
-                value={titulo}
-                onChange={(e) => setTitulo(e.target.value)}
-              />
-            </div>
-
-            <div className="flex flex-col px-10">
-              <label className="text-white text1 text-xl mt-5 mb-1">
-                Conteúdo
-              </label>
-              <textarea
-                className="px-4 py-3 rounded-lg text2 text-slate-500 h-32"
-                placeholder="Digite o conteúdo..."
-                value={conteudo}
-                onChange={(e) => setConteudo(e.target.value)}
-              />
-            </div>
-
-             {cargoUsuario === "Obreiro Matriz" && (
-                <div className="flex flex-col px-10">
-                  <label className="text-white text1 text-xl mt-5 mb-1">
-                    Tipo Aviso
-                  </label>
-
-                  <select
-                    className="px-4 py-3 rounded-lg text2 text-slate-500 bg-white"
-                    value={tipoAviso}
-                    onChange={(e) =>
-                      setTipoAviso(e.target.value as "local" | "matriz")
-                    }
-                    required
-                  >
-                    <option disabled>Escolha o Tipo do Aviso</option>
-                    <option value="local">Aviso Local</option>
-                    <option value="matriz">Aviso da Matriz</option>
-                  </select>
-                </div>
-              )}
-
-            <div className="flex flex-col px-10 pb-10">
-              <button
-                className="border-2 px-4 py-3 mt-7 rounded-lg text2 text-white text-lg"
-                onClick={handleRegister}
-              >
-                Enviar
-              </button>
-            </div>
-          </div>
-        </AppModal>
-
-        {/* Modal Editar Aviso */}
-        <AppModal
-          className="text-white flex flex-col"
-          isOpen={modalIsOpen && modalType === "edit"}
-          onRequestClose={closeModal}
-          contentLabel="Editar Aviso"
-        >
-          <div className={`flex flex-col justify-center self-center bg-azul mt-[15vh] rounded-lg shadow-xl ${isReadOnlyAviso ? "pb-20" : ""}`}>
-            <div className="cursor-pointer flex place-content-end rounded-lg">
-              <X
-                onClick={closeModal}
-                width={40}
-                height={40} aria-label="close Icon"
-                className="bg-red-500 hover:bg-red-600 rounded-tr-lg"
-              />
-            </div>
-
-            <h2 className="text-white text1 text-4xl flex justify-center">
-              Editar Aviso
-            </h2>
-
-            <div className="flex flex-col px-10">
-              <label className="text-white text1 text-xl mt-5 mb-1">
-                Título
-              </label>
-              <input
-                type="text"
-                className="px-4 py-3 rounded-lg text2 text-slate-500"
-                placeholder="Digite o título..."
-                value={editTitulo}
-                onChange={(e) => setEditTitulo(e.target.value)}
-                readOnly={isReadOnlyAviso}
-              />
-            </div>
-
-            <div className="flex flex-col px-10">
-              <label className="text-white text1 text-xl mt-5 mb-1">
-                Conteúdo
-              </label>
-              <textarea
-                className="px-4 py-3 rounded-lg text2 text-slate-500 h-32"
-                placeholder="Digite o conteúdo..."
-                value={editConteudo}
-                onChange={(e) => setEditConteudo(e.target.value)}
-                readOnly={isReadOnlyAviso}
-              />
-            </div>
-            {!isReadOnlyAviso && (
-              <div className="flex flex-col px-10 pb-10">
-                <button
-                  className="border-2 px-4 py-3 mt-7 rounded-lg text2 text-white text-lg"
-                  onClick={handleUpdate}
-                >
-                  Atualizar
-                </button>
-              </div>
-            )}
-          </div>
-        </AppModal>
-        <ToastContainer />
+    <MobileShell aba="eventos" after={<ToastContainer />}>
+      <MobileTitle titulo="Avisos" links={[{ label: "Eventos", href: "/pages/eventosMobile" }]} />
+      <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) 48px", gap: 8 }}>
+        <MobileSearch termo={termo} onPesquisar={setTermo} placeholder="Pesquisar avisos..." titulo="Pesquisar avisos" subtitulo="Busque por título, mensagem ou data." exemplo="Ex.: Reunião, batismo, 15/11" />
+        <SortMenu options={ORDENS} value={ordem} onChange={setOrdem} />
+        <button type="button" className="btn-add" style={{ gridColumn: "1 / -1" }} onClick={abrirNovo}><Plus className="i s20" aria-hidden="true" />Novo Aviso</button>
       </div>
-    </main>
+
+      {carregado && lista.length === 0 && <p className="card empty">{termo ? "Nenhum aviso encontrado." : "Nenhum aviso publicado."}</p>}
+      {lista.map((a) => {
+        const t = tag(a);
+        return (
+          <button key={a.id_aviso} type="button" className="xm" onClick={() => setAberto(a)}>
+            <span className="xm-body">
+              <span className="xm-top"><span className={t.cls}>{t.label}</span><span style={{ fontSize: 13, color: "#64748b" }}>{dataBr(a.data_criacao)}</span></span>
+              <span className="xm-tit">{a.titulo}</span>
+              <span className="xc-txt">{a.conteudo}</span>
+            </span>
+            <ChevronRight className="i xm-chev" aria-hidden="true" />
+          </button>
+        );
+      })}
+
+      <Modal
+        open={!!aberto} onClose={() => setAberto(null)} sheet
+        title={aberto ? <><span className={tag(aberto).cls}>{tag(aberto).label}</span><span style={{ display: "block", marginTop: 10 }}>{aberto.titulo}</span></> : ""}
+      >
+        {aberto && (
+          <>
+            <div className="mx-b">
+              <p style={{ fontSize: 15, lineHeight: 1.55, color: "#334155", whiteSpace: "pre-wrap" }}>{aberto.conteudo}</p>
+              <div className="vw"><ViewRow icon={Calendar} label="Publicado em">{dataBr(aberto.data_criacao) || "—"}</ViewRow></div>
+            </div>
+            <div className="mx-f"><button type="button" className="btn pri" onClick={() => setAberto(null)}>Fechar</button></div>
+          </>
+        )}
+      </Modal>
+
+      <Modal open={novo} onClose={() => setNovo(false)} sheet as="form" onSubmit={publicar} title="Novo aviso" subtitle="Escreva o aviso que a igreja vai ver.">
+        <div className="mx-b">
+          <div className="f"><label htmlFor="am-tit">Título</label><input id="am-tit" maxLength={150} placeholder="Ex.: Reunião de ceifeiros" value={titulo} onChange={(e) => setTitulo(e.target.value)} /></div>
+          <div className="f"><label htmlFor="am-cont">Mensagem</label><textarea id="am-cont" maxLength={2000} placeholder="Escreva o aviso para a igreja..." value={conteudo} onChange={(e) => setConteudo(e.target.value)} /></div>
+        </div>
+        <div className="mx-f">
+          <button type="button" className="btn ghost" onClick={() => setNovo(false)}>Cancelar</button>
+          <button type="submit" className="btn pri" disabled={enviando}>Publicar</button>
+        </div>
+      </Modal>
+    </MobileShell>
   );
 }

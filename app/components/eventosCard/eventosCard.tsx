@@ -58,8 +58,8 @@ export default function EventosCard({
         </div>
 
         <div className="flex justify-center text-left">
-          <h4 className="text-azul text3 text-lg text-left mt-3 truncate">
-            Em <span className="text-azul text3 text-xl text-left">{h4}</span>
+          <h4 className="text-marca text3 text-lg text-left mt-3 truncate">
+            Em <span className="text-marca text3 text-xl text-left">{h4}</span>
           </h4>
         </div>
 
@@ -75,7 +75,7 @@ export default function EventosCard({
           <div className="flex flex-col justify-center">
             <div className="flex">
 <CalendarDays width={20} height={20} aria-hidden="true" />
-              <p className="text-azul text3 ml-1">Início</p>
+              <p className="text-marca text3 ml-1">Início</p>
             </div>
             <p className="text-black text3 text-lg my-2">{data_inicio}</p>
             <div className="flex mt-1">
@@ -87,7 +87,7 @@ export default function EventosCard({
           <div className="flex flex-col ml-2">
             <div className="flex">
 <CalendarDays width={20} height={20} aria-hidden="true" />
-              <p className="text-azul text3 ml-1">Fim</p>
+              <p className="text-marca text3 ml-1">Fim</p>
             </div>
             <p className="text-black text3 text-lg my-2">{data_fim}</p>
             <div className="flex mt-1">
@@ -98,7 +98,7 @@ export default function EventosCard({
         </div>
         <div className="flex justify-center mt-auto">
           <button
-            className="bg-azul px-20 py-1.5 text-white text2 text-lg rounded-xl cursor-pointer"
+            className="bg-marca px-20 py-1.5 text-white text2 text-lg rounded-xl cursor-pointer"
             onClick={onClick}
           >
             Veja Mais

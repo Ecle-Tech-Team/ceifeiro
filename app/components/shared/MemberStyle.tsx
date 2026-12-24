@@ -20,7 +20,7 @@ export function SearchField({ className = "", type = "text", ...props }: InputPr
       <input
         type={type}
         aria-label={props["aria-label"] ?? props.placeholder}
-        className={`text2 w-full rounded-xl border border-gray-300 bg-white px-4 py-3 pl-12 text-gray-600 transition-all duration-200 focus:border-transparent focus:outline-none focus:ring-2 focus:ring-azul ${className}`}
+        className={`text2 w-full rounded-xl border border-gray-300 bg-white px-4 py-3 pl-12 text-gray-600 transition-all duration-200 focus:border-transparent focus:outline-none focus:ring-2 focus:ring-marca ${className}`}
         {...props}
       />
       <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" aria-hidden="true" />
@@ -33,7 +33,7 @@ export function FilterButton({ className = "", type = "button", children, ...pro
     <button
       type={type}
       aria-label="Filtrar resultados"
-      className={`inline-flex min-h-12 min-w-12 items-center justify-center rounded-xl border border-gray-300 bg-white px-4 py-3 text-gray-700 transition-colors duration-200 hover:bg-gray-50 focus:border-transparent focus:outline-none focus:ring-2 focus:ring-azul ${className}`}
+      className={`inline-flex min-h-12 min-w-12 items-center justify-center rounded-xl border border-gray-300 bg-white px-4 py-3 text-gray-700 transition-colors duration-200 hover:bg-gray-50 focus:border-transparent focus:outline-none focus:ring-2 focus:ring-marca ${className}`}
       {...props}
     >
       {children ?? <Filter className="h-5 w-5 opacity-70" aria-hidden="true" />}
@@ -45,7 +45,7 @@ export function AddButton({ className = "", type = "button", children, ...props 
   return (
     <button
       type={type}
-      className={`text2 inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-azul px-6 py-3 font-semibold text-white shadow-md transition-all duration-200 hover:bg-blue-600 hover:shadow-lg focus:outline-none focus:ring-2 focus:ring-azul focus:ring-offset-2 active:bg-blue-700 ${className}`}
+      className={`text2 inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-marca px-6 py-3 font-semibold text-white shadow-md transition-all duration-200 hover:bg-marca-escuro hover:shadow-lg focus:outline-none focus:ring-2 focus:ring-marca focus:ring-offset-2 active:bg-marca-escuro ${className}`}
       {...props}
     >
       <Plus className="h-5 w-5 shrink-0" aria-hidden="true" />

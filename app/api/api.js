@@ -14,6 +14,10 @@ api.interceptors.response.use(
   error => {
     const path = typeof window !== 'undefined' ? window.location.pathname : '';
     const isPublic = path === '/' || PUBLIC_PAGES.some(page => path.startsWith(page));
+    // Assinatura inativa (modo só leitura): a faixa do topo se atualiza e explica o motivo.
+    if (error?.response?.status === 402 && typeof window !== "undefined") {
+      window.dispatchEvent(new Event("ceifeiro:assinatura"));
+    }
     if (error?.response?.status === 401 && !isPublic && !redirecting) {
       redirecting = true;
       try {
@@ -31,7 +35,7 @@ export const fetchMembrosPorIgreja = async (id_igreja) => {
   return res.data;
 };
 
-export const fetchObreirosPorIgreja = async (id_igreja) => {
+export const fetchCeifeirosPorIgreja = async (id_igreja) => {
   const res = await api.get(`/cadastro/matriz/${id_igreja}`);
   return res.data;
 };

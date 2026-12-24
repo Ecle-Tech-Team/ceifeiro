@@ -75,7 +75,7 @@ export default function Login() {
     <AuthShell after={<ToastContainer />}>
       <p className="au-eyebrow">Acesso</p>
       <h1 className="au-h1">Bem-vindo de volta</h1>
-      <p className="au-sub">Entre com seu email e senha para acessar o Obreiro Digital.</p>
+      <p className="au-sub">Entre com seu email e senha para acessar o Ceifeiro.</p>
       {expirou && <p className="au-note" role="status"><Info className="i" aria-hidden="true" /><span>Sua sessão expirou. Entre novamente.</span></p>}
       <form className="au-form" onSubmit={entrar} noValidate>
         <div className="au-f">

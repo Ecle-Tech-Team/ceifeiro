@@ -1,216 +1,103 @@
 "use client";
-import React, { useState, useEffect } from "react";
-import { CalendarDays, ChevronRight, Package, Users } from "lucide-react";
-import api from "@/app/api/api";
-import MenuInferior from "@/app/components/menuInferior/menuInferior";
-import MenuSuperior from "@/app/components/menuSuperior/menuSuperior";
-import Image from "next/image";
-import logo from "@/public/images/icon.png";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
+import { Calendar, CalendarCheck, ChevronRight, Package, Users } from "lucide-react";
 
-export default function inicioMobile() {
-  const [totalPedidos, setTotalPedidos] = useState<number>(0);
-  const [pedidosEntregues, setPedidosEntregues] = useState<number>(0);
-  const [pedidosEmAndamento, setPedidosEmAndamento] = useState<number>(0);
-  const [pedidosRecusados, setPedidosRecusados] = useState<number>(0);
+import { MobileShell } from "@/app/components/mobile/MobileParts";
+import api from "@/app/api/api";
 
-  useEffect(() => {
-    const fetchTotalPedidos = async () => {
-      try {
-        const id_igreja = sessionStorage.getItem("id_igreja");
-        const response = await api.get(`/pedido/count/total/${id_igreja}`);
-        setTotalPedidos(response.data);
-      } catch (error) {
-        console.error("Erro ao buscar total de pedidos:", error);
-      }
-    };
+type Totais = { eventos: number | null; visitantes: number | null; entregues: number | null; andamento: number | null; recusados: number | null; pedidos: number | null };
+const numero = (v: number | null) => (v === null ? "—" : v.toLocaleString("pt-BR"));
 
-    fetchTotalPedidos();
-  }, []);
+async function contar(url: string): Promise<number | null> {
+  try {
+    const { data } = await api.get(url);
+    const n = Number(data);
+    return Number.isFinite(n) ? n : null;
+  } catch {
+    return null;
+  }
+}
 
-  useEffect(() => {
-    const fetchPedidosEntregues = async () => {
-      try {
-        const id_igreja = sessionStorage.getItem("id_igreja");
-        const response = await api.get(`/pedido/count/entregue/${id_igreja}`);
-        setPedidosEntregues(response.data);
-      } catch (error) {
-        console.error("Erro ao buscar pedidos entregues:", error);
-      }
-    };
+function Mais({ href }: { href: string }) {
+  return <Link href={href}>Ver detalhes<ChevronRight className="i s18" aria-hidden="true" /></Link>;
+}
 
-    fetchPedidosEntregues();
-  }, []);
+export default function InicioMobile() {
+  const [saudacao, setSaudacao] = useState("");
+  const [escalas, setEscalas] = useState<{ pend: number; total: number } | null>(null);
+  const [t, setT] = useState<Totais>({ eventos: null, visitantes: null, entregues: null, andamento: null, recusados: null, pedidos: null });
 
   useEffect(() => {
-    const fetchPedidosEmAndamento = async () => {
-      try {
-        const id_igreja = sessionStorage.getItem("id_igreja");
-        const response = await api.get(
-          `pedido/count/em-andamento/${id_igreja}`
-        );
-        setPedidosEmAndamento(response.data);
-      } catch (error) {
-        console.error("Erro ao buscar pedidos em andamento:", error);
-      }
-    };
-
-    fetchPedidosEmAndamento();
-  }, []);
-
-  useEffect(() => {
-    const fetchPedidosRecusados = async () => {
-      try {
-        const id_igreja = sessionStorage.getItem("id_igreja");
-        const response = await api.get(`pedido/count/recusados/${id_igreja}`);
-        setPedidosRecusados(response.data);
-      } catch (error) {
-        console.error("Erro ao buscar pedidos em andamento:", error);
-      }
-    };
-
-    fetchPedidosRecusados();
-  }, []);
-
-  const [totalEventos, setTotalEventos] = useState<number>(0);
-  const [totalVisitantes, setTotalVisitantes] = useState<number>(0);
-
-  useEffect(() => {
-    const fetchEventos = async () => {
-      try {
-        const id_igreja = sessionStorage.getItem("id_igreja");
-        const response = await api.get(`evento/count/${id_igreja}`);
-        setTotalEventos(response.data);
-      } catch (error) {
-        console.error("Erro ao buscar eventos:", error);
-      }
-    };
-
-    fetchEventos();
-  }, []);
-
-  useEffect(() => {
-    const fetchVisitantes = async () => {
-      try {
-        const id_igreja = sessionStorage.getItem("id_igreja");
-        const response = await api.get(`visitante/count/${id_igreja}`);
-        setTotalVisitantes(response.data);
-      } catch (error) {
-        console.error("Erro ao buscar visitantes:", error);
-      }
-    };
-
-    fetchVisitantes();
-  }, []);
-
-  const [nome, setNome] = useState("");
-  const [cargo, setCargo] = useState("");
-
-  useEffect(() => {
-    setNome(sessionStorage.getItem("nome") || "");
-    setCargo(sessionStorage.getItem("cargo") || "");
+    const nome = (sessionStorage.getItem("nome") || "").trim().split(/\s+/)[0];
+    setSaudacao(`A Paz ${sessionStorage.getItem("cargo") || ""} ${nome}!`.replace(/\s+/g, " "));
+    api.get("/escala/minhas")
+      .then(({ data }) => {
+        const itens: { status: string }[] = Array.isArray(data?.itens) ? data.itens : [];
+        const visitas: { status: string }[] = Array.isArray(data?.visitas) ? data.visitas : [];
+        setEscalas({ pend: itens.filter((i) => i.status === "pend").length + visitas.filter((v) => v.status === "sem").length, total: itens.length + visitas.length });
+      })
+      .catch(() => setEscalas(null));
+    const igreja = sessionStorage.getItem("id_igreja");
+    if (!igreja) return;
+    Promise.all([
+      contar(`/evento/count/${igreja}`),
+      contar(`/visitante/count/${igreja}`),
+      contar(`/pedido/count/entregue/${igreja}`),
+      contar(`/pedido/count/em-andamento/${igreja}`),
+      contar(`/pedido/count/recusados/${igreja}`),
+      contar(`/pedido/count/total/${igreja}`),
+    ]).then(([eventos, visitantes, entregues, andamento, recusados, pedidos]) => setT({ eventos, visitantes, entregues, andamento, recusados, pedidos }));
   }, []);
 
   return (
-    <main className="mobile-page min-h-screen bg-gray-100">
-      <MenuSuperior />
-      <MenuInferior />
+    <MobileShell aba="inicio">
+      <section style={{ borderRadius: 12, background: "#2D6A4F", padding: 20, color: "#fff" }}>
+        <h1 className="t1" style={{ fontSize: 24 }}>{saudacao}</h1>
+        <p style={{ marginTop: 8, fontSize: 16, lineHeight: 1.35 }}>Veja as principais informações sobre a sua igreja:</p>
+      </section>
 
-      <div className="mx-auto w-full max-w-5xl space-y-5 px-4 py-5 sm:space-y-6 sm:px-6 sm:py-7">
-        <div className="min-w-0 rounded-xl bg-azul p-5 sm:p-7">
-          <h1 className="text1 break-words text-2xl text-white sm:text-3xl lg:text-4xl">
-            A Paz {nome} {cargo}!
-          </h1>
-          <h2 className="text2 mt-2 text-base leading-snug text-white sm:text-lg lg:text-xl">
-            Veja as principais informações sobre a sua igreja:
-          </h2>
+      <div className="card mc">
+        <h4><CalendarCheck className="i" style={{ color: "#2D6A4F" }} aria-hidden="true" />Minhas escalas</h4>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: "4px 12px" }}>
+          <div><p className="l">Esperando sua resposta</p><p className="v">{escalas ? escalas.pend : "—"}</p></div>
+          <div><p className="l">Próximos cultos e visitas</p><p className="v">{escalas ? escalas.total : "—"}</p></div>
         </div>
+        <Mais href="/pages/escalasMobile" />
+      </div>
 
-        <div className="grid grid-cols-1 items-stretch gap-4 min-[390px]:grid-cols-2 sm:gap-5">
-          <Link
-            href={"/../../pages/eventosMobile"}
-            className="group flex h-full min-w-0 flex-col rounded-xl bg-white p-5 shadow-xl transition-shadow hover:shadow-2xl"
-          >
-            <div className="flex min-w-0 items-center gap-2.5">
-              <CalendarDays size={28} className="shrink-0 text-azul" aria-hidden="true" />
-              <h4 className="text3 min-w-0 text-lg text-black sm:text-xl">Eventos</h4>
-            </div>
-            <div className="mt-5 flex-1">
-              <p className="text2 text-sm text-azul sm:text-base">Eventos Totais</p>
-              <p className="text2 mt-1 text-2xl font-semibold text-black">{totalEventos}</p>
-            </div>
-            <span className="text2 mt-5 inline-flex items-center gap-1 text-sm text-azul group-hover:text-blue-700">
-              Ver detalhes <ChevronRight size={18} aria-hidden="true" />
-            </span>
-          </Link>
-
-          <Link
-            href={"/../../pages/visitantesMobile"}
-            className="group flex h-full min-w-0 flex-col rounded-xl bg-white p-5 shadow-xl transition-shadow hover:shadow-2xl"
-          >
-            <div className="flex min-w-0 items-center gap-2.5">
-              <Users size={28} className="shrink-0 text-azul" aria-hidden="true" />
-              <h4 className="text3 min-w-0 text-lg text-black sm:text-xl">Visitantes</h4>
-            </div>
-            <div className="mt-5 flex-1">
-              <p className="text2 text-sm text-azul sm:text-base">Visitantes Totais</p>
-              <p className="text2 mt-1 text-2xl font-semibold text-black">{totalVisitantes}</p>
-            </div>
-            <span className="text2 mt-5 inline-flex items-center gap-1 text-sm text-azul group-hover:text-blue-700">
-              Ver detalhes <ChevronRight size={18} aria-hidden="true" />
-            </span>
-          </Link>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 16 }}>
+        <div className="card mc">
+          <h4><Calendar className="i" style={{ color: "#2D6A4F" }} aria-hidden="true" />Eventos</h4>
+          <p className="l">Eventos Totais</p><p className="v">{numero(t.eventos)}</p>
+          <Mais href="/pages/eventosMobile" />
         </div>
-
-        <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-2 lg:gap-5">
-          <Link
-            href={"/../../pages/pedidosMobile"}
-            className="group flex h-full min-w-0 flex-col rounded-xl bg-white p-5 shadow-xl transition-shadow hover:shadow-2xl"
-          >
-            <div className="flex min-w-0 items-center gap-2.5">
-              <Package size={28} className="shrink-0 text-azul" aria-hidden="true" />
-              <h4 className="text3 min-w-0 text-xl text-black">Pedidos</h4>
-            </div>
-            <div className="mt-5 grid min-w-0 flex-1 grid-cols-1 gap-2 min-[430px]:grid-cols-3 min-[430px]:gap-3">
-              <div className="min-w-0 rounded-lg bg-green-50 p-3">
-                <p className="text2 text-sm font-medium text-green-700">Entregues</p>
-                <p className="text2 mt-1 text-xl font-semibold text-black">{pedidosEntregues}</p>
-              </div>
-              <div className="min-w-0 rounded-lg bg-yellow-50 p-3">
-                <p className="text2 text-sm font-medium text-yellow-700">Em Andamento</p>
-                <p className="text2 mt-1 text-xl font-semibold text-black">{pedidosEmAndamento}</p>
-              </div>
-              <div className="min-w-0 rounded-lg bg-red-50 p-3">
-                <p className="text2 text-sm font-medium text-red-700">Recusados</p>
-                <p className="text2 mt-1 text-xl font-semibold text-black">{pedidosRecusados}</p>
-              </div>
-            </div>
-            <div className="mt-5 border-t border-gray-100 pt-4">
-              <p className="text2 text-sm text-azul sm:text-base">Pedidos Totais</p>
-              <p className="text2 mt-1 text-xl font-semibold text-black">{totalPedidos}</p>
-            </div>
-            <span className="text2 mt-5 inline-flex items-center gap-1 text-sm text-azul group-hover:text-blue-700">
-              Ver detalhes <ChevronRight size={18} aria-hidden="true" />
-            </span>
-          </Link>
-
-          <div className="flex h-full min-w-0 flex-col rounded-xl bg-white p-5 shadow-xl sm:p-6">
-            <div className="flex min-w-0 items-center gap-2.5">
-              <Image src={logo} width={30} height={30} alt="" />
-              <h4 className="text3 min-w-0 text-xl text-black">Acompanhe o Projeto</h4>
-            </div>
-            <p className="text2 mt-5 flex-1 text-base leading-relaxed text-black">
-              Siga-nos nas redes sociais e saiba mais sobre os próximos passos do Obreiro Digital!
-            </p>
-            <Link
-              className="text2 mt-5 inline-flex min-h-11 items-center self-start rounded-lg bg-azul px-4 text-base text-white transition-colors hover:bg-blue-600"
-              href={"https://www.instagram.com/obreirodigital/"}
-            >
-              Acesse Já
-            </Link>
-          </div>
+        <div className="card mc">
+          <h4><Users className="i" style={{ color: "#2D6A4F" }} aria-hidden="true" />Visitantes</h4>
+          <p className="l">Visitantes Totais</p><p className="v">{numero(t.visitantes)}</p>
+          <Mais href="/pages/visitantesMobile" />
         </div>
       </div>
-    </main>
+
+      <div className="card mc">
+        <h4><Package className="i" style={{ color: "#2D6A4F" }} aria-hidden="true" />Pedidos</h4>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: "4px 12px" }}>
+          <div><p className="l">Entregues</p><p className="v">{numero(t.entregues)}</p></div>
+          <div><p className="l">Em Andamento</p><p className="v">{numero(t.andamento)}</p></div>
+          <div><p className="l">Recusados</p><p className="v">{numero(t.recusados)}</p></div>
+          <div><p className="l">Pedidos Totais</p><p className="v">{numero(t.pedidos)}</p></div>
+        </div>
+        <Mais href="/pages/pedidosMobile" />
+      </div>
+
+      <div className="card" style={{ background: "#2D6A4F", borderColor: "#2D6A4F", color: "#fff" }}>
+        <h4 className="t1" style={{ fontSize: 20 }}>Acompanhe o Projeto</h4>
+        <p style={{ marginTop: 6, fontSize: 14, lineHeight: 1.4 }}>Siga-nos nas redes sociais e saiba mais sobre os próximos passos do Ceifeiro!</p>
+        <a href="https://www.instagram.com/obreirodigital/" target="_blank" rel="noopener noreferrer"
+          style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", marginTop: 14, minHeight: 44, padding: "0 20px", borderRadius: 12, background: "#fff", color: "#2D6A4F", fontSize: 15 }}>
+          Acesse Já
+        </a>
+      </div>
+    </MobileShell>
   );
 }

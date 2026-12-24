@@ -53,7 +53,7 @@ export default function AvisosCard({
             {tipo_aviso === "matriz" ? "Aviso da Matriz" : "Aviso Local"}
           </h4>
         <div className="mt-2">
-          <h4 className="text-azul text3 text-md text-left">
+          <h4 className="text-marca text3 text-md text-left">
             Publicado em:
           </h4>
           <p className="text-black text3 text-xl my-2 text-left">{data}</p>
@@ -67,7 +67,7 @@ export default function AvisosCard({
 
         <div className="flex justify-center mt-auto">
           <button
-            className="bg-azul px-14 py-1.5 text-white text2 text-lg rounded-xl cursor-pointer"
+            className="bg-marca px-14 py-1.5 text-white text2 text-lg rounded-xl cursor-pointer"
             onClick={onClick}
           >
             Veja Mais

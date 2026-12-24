@@ -117,7 +117,7 @@ export default function CadastroPastor() {
       ) : (
         <>
           <h1 className="au-h1">{conviteToken ? 'Crie sua conta de pastor' : 'Cadastre o pastor responsável'}</h1>
-          <p className="au-sub">{conviteToken ? 'Você vai administrar a filial no Obreiro Digital.' : 'Ele será o primeiro a acessar o painel da igreja e poderá cadastrar os obreiros depois.'}</p>
+          <p className="au-sub">{conviteToken ? 'Você vai administrar a filial no Ceifeiro.' : 'Ele será o primeiro a acessar o painel da igreja e poderá cadastrar os ceifeiros depois.'}</p>
           {conviteToken && (
             <p className={conviteErro ? 'au-note' : 'au-note ok'} role="status" style={conviteErro ? { background: '#fef2f2', color: '#991b1b' } : undefined}>
               {conviteErro ? <CircleAlert className="i" aria-hidden="true" /> : <Info className="i" aria-hidden="true" />}
@@ -160,7 +160,7 @@ export default function CadastroPastor() {
         </>
       )}
 
-      <Modal open={verTermos} onClose={() => setVerTermos(false)} title="Termos de uso" subtitle="Como seus dados são usados no Obreiro Digital.">
+      <Modal open={verTermos} onClose={() => setVerTermos(false)} title="Termos de uso" subtitle="Como seus dados são usados no Ceifeiro.">
         <div className="mx-b term"><TermosConteudo /></div>
         <div className="mx-f"><button type="button" className="btn pri" onClick={() => { setAceito(true); setVerTermos(false); }}>Aceitar</button></div>
       </Modal>
