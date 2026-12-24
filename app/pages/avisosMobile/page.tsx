@@ -1,13 +1,16 @@
 "use client";
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 import { toast, ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import { Calendar, ChevronRight, Plus } from "lucide-react";
 
 import { MobileSearch, MobileShell, MobileTitle, normalizar } from "@/app/components/mobile/MobileParts";
-import { SortMenu, apiMessage } from "@/app/components/ui/PageParts";
+import { SortMenu, apiMessage, Carregando } from "@/app/components/ui/PageParts";
 import { Modal, ViewRow } from "@/app/components/ui/Modal";
 import api from "@/app/api/api";
+import { useLista } from "@/app/api/dados";
+import { rotas } from "@/app/api/rotas";
+import { useSessao } from "@/app/utils/sessao";
 
 interface Aviso {
   id_aviso: number;
@@ -26,8 +29,7 @@ const tag = (a: Aviso) => (daMatriz(a) ? { cls: "tag tag-mat", label: "Aviso da 
 const dataBr = (v?: string) => { const m = String(v ?? "").match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${m[3]}/${m[2]}/${m[1]}` : ""; };
 
 export default function AvisosMobile() {
-  const [avisos, setAvisos] = useState<Aviso[]>([]);
-  const [carregado, setCarregado] = useState(false);
+  const { lista: avisos, carregando } = useLista<Aviso>(rotas.avisos(useSessao()));
   const [termo, setTermo] = useState("");
   const [ordem, setOrdem] = useState<Ordem>("recent");
   const [aberto, setAberto] = useState<Aviso | null>(null);
@@ -35,18 +37,6 @@ export default function AvisosMobile() {
   const [titulo, setTitulo] = useState("");
   const [conteudo, setConteudo] = useState("");
   const [enviando, setEnviando] = useState(false);
-
-  const carregar = useCallback(async () => {
-    try {
-      const { data } = await api.get(`/avisos/matriz/${sessionStorage.getItem("id_igreja")}`);
-      setAvisos(Array.isArray(data) ? data : []);
-    } catch {
-      setAvisos([]);
-    } finally {
-      setCarregado(true);
-    }
-  }, []);
-  useEffect(() => { void carregar(); }, [carregar]);
 
   const lista = useMemo(() => {
     const q = normalizar(termo);
@@ -71,7 +61,6 @@ export default function AvisosMobile() {
       setNovo(false);
       setOrdem("recent");
       toast.success("Aviso publicado!", { position: "top-center", autoClose: 1500 });
-      await carregar();
     } catch (error) {
       toast.error(apiMessage(error, "Não foi possível publicar o aviso."), { position: "top-center", autoClose: 4000 });
     } finally {
@@ -88,7 +77,8 @@ export default function AvisosMobile() {
         <button type="button" className="btn-add" style={{ gridColumn: "1 / -1" }} onClick={abrirNovo}><Plus className="i s20" aria-hidden="true" />Novo Aviso</button>
       </div>
 
-      {carregado && lista.length === 0 && <p className="card empty">{termo ? "Nenhum aviso encontrado." : "Nenhum aviso publicado."}</p>}
+      {carregando && <Carregando />}
+      {!carregando && lista.length === 0 && <p className="card empty">{termo ? "Nenhum aviso encontrado." : "Nenhum aviso publicado."}</p>}
       {lista.map((a) => {
         const t = tag(a);
         return (

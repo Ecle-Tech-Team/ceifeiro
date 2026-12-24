@@ -1,14 +1,16 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 import { toast, ToastContainer } from "react-toastify";
 import { CalendarHeart, Flag, Music, Pencil, Plus, Smartphone, Users } from "lucide-react";
 
 import { EditRow, Modal, ViewRow } from "@/app/components/ui/Modal";
-import { apiMessage, PageShell, SearchBox, SortMenu } from "@/app/components/ui/PageParts";
+import { apiMessage, PageShell, SearchBox, SortMenu, Carregando, useAvisoDeFalha } from "@/app/components/ui/PageParts";
 import { brDate, parseDateOnly } from "@/app/utils/date";
-import { isMatriz } from "@/app/utils/auth";
 import api from "../../api/api";
+import { mudar, useLista } from "@/app/api/dados";
+import { rotas } from "@/app/api/rotas";
+import { ehDaMatriz, ehPastor, useSessao } from "@/app/utils/sessao";
 
 import "react-toastify/dist/ReactToastify.css";
 
@@ -34,36 +36,20 @@ const fundacao = (valor?: string | null) => { const d = parseDateOnly(valor); re
 const qtd = (n?: number) => `${Number(n || 0)} ${Number(n || 0) === 1 ? "membro" : "membros"}`;
 
 export default function Departamentos() {
-  const [lista0, setLista0] = useState<Departamento[]>([]);
+  const sessao = useSessao();
+  const url = rotas.departamentos(sessao);
+  const { lista: lista0, erro, carregando } = useLista<Departamento>(url);
+  useAvisoDeFalha(erro, "Erro ao carregar departamentos.", toastConfig);
+  const matriz = ehDaMatriz(sessao);
+  const pastor = ehPastor(sessao);
   const [busca, setBusca] = useState("");
   const [ordem, setOrdem] = useState<Sort>("name-asc");
-  const [matriz, setMatriz] = useState(false);
 
   const [modal, setModal] = useState<"det" | "form" | null>(null);
   const [sel, setSel] = useState<Departamento | null>(null);
   const [form, setForm] = useState<Form>({ nome: "", fund: "", cong: "", louvor: false, regente: "" });
-  const [pastor, setPastor] = useState(false);
-  const [membros, setMembros] = useState<MembroDep[]>([]);
+  const { lista: membros } = useLista<MembroDep>(modal === "form" && sel ? rotas.membros(sessao) : null);
   const [salvando, setSalvando] = useState(false);
-
-  const carregar = useCallback(async () => {
-    const igreja = sessionStorage.getItem("id_igreja");
-    if (!igreja) return;
-    try {
-      const { data } = await api.get(`/departamento/${igreja}`);
-      setLista0(Array.isArray(data) ? data : []);
-    } catch (error) {
-      setLista0([]);
-      if ((error as { response?: { status?: number } })?.response?.status !== 404) toast.error("Erro ao carregar departamentos.", toastConfig);
-    }
-  }, []);
-
-  useEffect(() => { setMatriz(isMatriz()); setPastor(["Pastor", "Pastor Matriz"].includes(sessionStorage.getItem("cargo") || "")); void carregar(); }, [carregar]);
-  useEffect(() => {
-    const igreja = sessionStorage.getItem("id_igreja");
-    if (modal !== "form" || !sel || !igreja) return;
-    api.get<MembroDep[]>(`/membro/igreja/${igreja}`).then(({ data }) => setMembros(Array.isArray(data) ? data : [])).catch(() => setMembros([]));
-  }, [modal, sel]);
 
   const lista = useMemo(() => {
     const termo = busca.trim().toLowerCase();
@@ -94,13 +80,13 @@ export default function Departamentos() {
         const id_regente = form.louvor && form.regente ? Number(form.regente) : null;
         const mudouApp = (sel.tipo ?? "geral") !== tipo || (sel.id_regente ?? null) !== id_regente;
         if (pastor && mudouApp) await api.put(`/departamento/${sel.id_departamento}/app`, { tipo, id_regente });
-        await carregar();
-        setSel({ ...sel, ...dados, tipo, id_regente, regente: membros.find((m) => m.id_membro === id_regente)?.nome ?? null });
+        const novo = { ...sel, ...dados, tipo, id_regente, regente: membros.find((m) => m.id_membro === id_regente)?.nome ?? null } as Departamento;
+        mudar<Departamento[]>(url, (l) => l.map((x) => (x.id_departamento === sel.id_departamento ? novo : x)));
+        setSel(novo);
         setModal("det");
         toast.success("Departamento atualizado com sucesso!", toastConfig);
       } else {
         await api.post("/departamento", dados);
-        await carregar();
         fechar();
         toast.success("Departamento cadastrado com sucesso!", toastConfig);
       }
@@ -174,7 +160,7 @@ export default function Departamentos() {
         <button type="button" className="btn-add" onClick={novo}><Plus className="i s20" aria-hidden="true" />Novo Departamento</button>
       </div>
 
-      {lista.length === 0 ? (
+      {carregando ? <Carregando /> : lista.length === 0 ? (
         <div className="card empty">
           <h3 className="t1" style={{ fontSize: 20, color: "#1f2937" }}>Nenhum departamento encontrado</h3>
           <p style={{ marginTop: 6 }}>{busca ? "Tente ajustar sua busca" : "Crie o primeiro departamento"}</p>

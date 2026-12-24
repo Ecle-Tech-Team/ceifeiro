@@ -1,54 +1,29 @@
 "use client";
-import React, { useEffect, useState } from "react";
+import React from "react";
 import Link from "next/link";
 import { Calendar, CalendarCheck, ChevronRight, Package, Users } from "lucide-react";
 
 import { MobileShell } from "@/app/components/mobile/MobileParts";
-import api from "@/app/api/api";
+import { useDados, useTotal } from "@/app/api/dados";
+import { rotas } from "@/app/api/rotas";
+import { useSessao } from "@/app/utils/sessao";
 
-type Totais = { eventos: number | null; visitantes: number | null; entregues: number | null; andamento: number | null; recusados: number | null; pedidos: number | null };
 const numero = (v: number | null) => (v === null ? "—" : v.toLocaleString("pt-BR"));
-
-async function contar(url: string): Promise<number | null> {
-  try {
-    const { data } = await api.get(url);
-    const n = Number(data);
-    return Number.isFinite(n) ? n : null;
-  } catch {
-    return null;
-  }
-}
 
 function Mais({ href }: { href: string }) {
   return <Link href={href}>Ver detalhes<ChevronRight className="i s18" aria-hidden="true" /></Link>;
 }
 
 export default function InicioMobile() {
-  const [saudacao, setSaudacao] = useState("");
-  const [escalas, setEscalas] = useState<{ pend: number; total: number } | null>(null);
-  const [t, setT] = useState<Totais>({ eventos: null, visitantes: null, entregues: null, andamento: null, recusados: null, pedidos: null });
-
-  useEffect(() => {
-    const nome = (sessionStorage.getItem("nome") || "").trim().split(/\s+/)[0];
-    setSaudacao(`A Paz ${sessionStorage.getItem("cargo") || ""} ${nome}!`.replace(/\s+/g, " "));
-    api.get("/escala/minhas")
-      .then(({ data }) => {
-        const itens: { status: string }[] = Array.isArray(data?.itens) ? data.itens : [];
-        const visitas: { status: string }[] = Array.isArray(data?.visitas) ? data.visitas : [];
-        setEscalas({ pend: itens.filter((i) => i.status === "pend").length + visitas.filter((v) => v.status === "sem").length, total: itens.length + visitas.length });
-      })
-      .catch(() => setEscalas(null));
-    const igreja = sessionStorage.getItem("id_igreja");
-    if (!igreja) return;
-    Promise.all([
-      contar(`/evento/count/${igreja}`),
-      contar(`/visitante/count/${igreja}`),
-      contar(`/pedido/count/entregue/${igreja}`),
-      contar(`/pedido/count/em-andamento/${igreja}`),
-      contar(`/pedido/count/recusados/${igreja}`),
-      contar(`/pedido/count/total/${igreja}`),
-    ]).then(([eventos, visitantes, entregues, andamento, recusados, pedidos]) => setT({ eventos, visitantes, entregues, andamento, recusados, pedidos }));
-  }, []);
+  const sessao = useSessao();
+  const saudacao = sessao ? `A Paz ${sessao.cargo} ${sessao.nome.trim().split(/\s+/)[0]}!`.replace(/\s+/g, " ") : "";
+  const { dados } = useDados<{ itens?: { status: string }[]; visitas?: { status: string }[] }>(rotas.minhasEscalas);
+  const itens = dados?.itens ?? [], visitas = dados?.visitas ?? [];
+  const escalas = dados && { pend: itens.filter((i) => i.status === "pend").length + visitas.filter((v) => v.status === "sem").length, total: itens.length + visitas.length };
+  const t = {
+    eventos: useTotal(rotas.total.eventos(sessao)), visitantes: useTotal(rotas.total.visitantes(sessao)), entregues: useTotal(rotas.total.entregues(sessao)),
+    andamento: useTotal(rotas.total.andamento(sessao)), recusados: useTotal(rotas.total.recusados(sessao)), pedidos: useTotal(rotas.total.pedidos(sessao)),
+  };
 
   return (
     <MobileShell aba="inicio">

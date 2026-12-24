@@ -1,4 +1,6 @@
 import axios from 'axios'
+import { esquecerTudo, gravou, usarCliente } from './dados'
+
 const api = axios.create({
   baseURL: process.env.NEXT_PUBLIC_API_URL || "http://localhost:3333",
   withCredentials: true
@@ -7,11 +9,22 @@ const api = axios.create({
 // Páginas que funcionam sem sessão: nelas um 401 é resposta normal (ex.: senha errada).
 const PUBLIC_PAGES = ['/pages/login', '/pages/recuperarSenha', '/pages/cadastroIgreja', '/pages/cadastroPastor', '/pages/apresentacao'];
 
+// Envios que não mudam nada do que as telas mostram: não vale reler tudo por causa deles.
+const SEM_EFEITO = /^\/(cep|login|recuperarLogin|report|auditoria|convite\/validar|membro\/importar\/conferir)(\/|$)/;
+const mudaDados = config => !!config && (config.method || 'get').toLowerCase() !== 'get' && !SEM_EFEITO.test(config.url || '');
+
+usarCliente(url => api.get(url));
+
 // Sessão expirada ou revogada: limpa os dados locais e volta ao login (uma vez só).
 let redirecting = false;
 api.interceptors.response.use(
-  response => response,
+  response => {
+    if (mudaDados(response.config)) gravou();
+    return response;
+  },
   error => {
+    // Sem resposta ou erro no servidor: a gravação pode ter acontecido mesmo assim.
+    if (mudaDados(error?.config) && !(error?.response?.status < 500)) gravou();
     const path = typeof window !== 'undefined' ? window.location.pathname : '';
     const isPublic = path === '/' || PUBLIC_PAGES.some(page => path.startsWith(page));
     // Assinatura inativa (modo só leitura): a faixa do topo se atualiza e explica o motivo.
@@ -20,6 +33,7 @@ api.interceptors.response.use(
     }
     if (error?.response?.status === 401 && !isPublic && !redirecting) {
       redirecting = true;
+      esquecerTudo();
       try {
         sessionStorage.clear();
         sessionStorage.setItem('sessaoExpirada', '1');

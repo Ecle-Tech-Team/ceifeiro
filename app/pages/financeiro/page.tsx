@@ -1,21 +1,25 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { toast, ToastContainer } from "react-toastify";
 import { ArrowDownLeft, ArrowUpRight, Calendar, ChartColumn, Eye, PieChart, EyeOff, FileText, Info, Lock, Pencil, Plus, ReceiptText, Tag, User, Wallet } from "lucide-react";
 
 import ReciboModal from "@/app/components/recibo/Recibo";
 import { EditRow, Modal, ViewRow } from "@/app/components/ui/Modal";
-import { apiMessage, PageShell } from "@/app/components/ui/PageParts";
+import { apiMessage, PageShell, useAvisoDeFalha } from "@/app/components/ui/PageParts";
 import { brDate } from "@/app/utils/date";
 import { brl, cents, toApiValue, toInputValue } from "@/app/utils/money";
 import api from "../../api/api";
+import { mudar, useDados, useLista } from "@/app/api/dados";
+import { statusDe } from "@/app/api/fila";
+import { rotas } from "@/app/api/rotas";
+import { useMembros } from "@/app/components/shared/useMembros";
+import { useSessao } from "@/app/utils/sessao";
 
 import "react-toastify/dist/ReactToastify.css";
 
 interface Movimento { id_financas: number; tipo: "Entrada" | "Saída"; categoria: string; valor: string; descricao: string; data: string; id_igreja: number; id_membro: number | null; contribuinte: string | null }
-interface Membro { id_membro: number; nome: string }
 type Filtro = "todos" | "ent" | "sai";
 type Form = { tipo: "Entrada" | "Saída"; valor: string; categoria: string; data: string; descricao: string; id_membro: string };
 
@@ -30,43 +34,23 @@ const toastConfig = { position: "top-center" as const, autoClose: 1800, theme: "
 const hoje = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 
 export default function Financeiro() {
-  const [movs, setMovs] = useState<Movimento[]>([]);
-  const [saldo, setSaldo] = useState<string | null>(null);
+  const sessao = useSessao();
+  const url = rotas.financas(sessao);
+  const { lista: movs, erro, carregando } = useLista<Movimento>(url);
+  const { dados: conta } = useDados<{ saldo?: string }>(rotas.saldo(sessao));
+  const saldo = conta ? String(conta.saldo ?? "0.00") : null;
+  // O financeiro é só para pastores.
+  const semAcesso = statusDe(erro) === 403;
+  useAvisoDeFalha(semAcesso ? null : erro, "Erro ao carregar o financeiro.", toastConfig);
   const [visivel, setVisivel] = useState(true);
   const [filtro, setFiltro] = useState<Filtro>("todos");
-  const [semAcesso, setSemAcesso] = useState(false);
 
   const [modal, setModal] = useState<"det" | "form" | "rec" | null>(null);
   const [sel, setSel] = useState<Movimento | null>(null);
   const [form, setForm] = useState<Form>({ tipo: "Entrada", valor: "", categoria: "", data: hoje(), descricao: "", id_membro: "" });
-  const [membros, setMembros] = useState<Membro[] | null>(null);
+  // Membros para o campo Contribuinte: só quando o formulário abre.
+  const { membros, carregando: buscandoMembros } = useMembros(modal === "form");
   const [salvando, setSalvando] = useState(false);
-
-  const carregar = useCallback(async () => {
-    const igreja = sessionStorage.getItem("id_igreja");
-    if (!igreja) return;
-    try {
-      const [lista, s] = await Promise.all([api.get(`/financas/${igreja}`), api.get(`/financas/saldo/${igreja}`)]);
-      setMovs(Array.isArray(lista.data) ? lista.data : []);
-      setSaldo(String(s.data?.saldo ?? "0.00"));
-    } catch (error) {
-      // O financeiro é só para pastores.
-      if ((error as { response?: { status?: number } })?.response?.status === 403) setSemAcesso(true);
-      else toast.error("Erro ao carregar o financeiro.", toastConfig);
-    }
-  }, []);
-
-  useEffect(() => { void carregar(); }, [carregar]);
-
-  // Membros para o campo Contribuinte: carregados na primeira vez que o formulário abre.
-  useEffect(() => {
-    if (modal !== "form" || membros) return;
-    const igreja = sessionStorage.getItem("id_igreja");
-    if (!igreja) return;
-    api.get(`/membro/igreja/${igreja}`)
-      .then(({ data }) => setMembros((Array.isArray(data) ? data : []).map((m: Membro) => ({ id_membro: m.id_membro, nome: m.nome })).sort((a: Membro, b: Membro) => a.nome.localeCompare(b.nome, "pt-BR"))))
-      .catch(() => setMembros([]));
-  }, [modal, membros]);
 
   const totais = useMemo(() => {
     let ent = 0n, sai = 0n;
@@ -79,7 +63,7 @@ export default function Financeiro() {
     .sort((a, b) => String(b.data).localeCompare(String(a.data)) || b.id_financas - a.id_financas), [movs, filtro]);
 
   const valorTxt = (m: Movimento) => (visivel ? brl(m.tipo === "Saída" ? -cents(m.valor) : cents(m.valor), true) : OCULTO);
-  const mostrar = (v: bigint) => (visivel ? brl(v) : OCULTO);
+  const mostrar = (v: bigint) => (carregando || erro ? "—" : visivel ? brl(v) : OCULTO);
 
   const novo = () => { setSel(null); setForm({ tipo: "Entrada", valor: "", categoria: "", data: hoje(), descricao: "", id_membro: "" }); setModal("form"); };
   const editar = () => { if (sel) { setForm({ tipo: sel.tipo, valor: toInputValue(sel.valor), categoria: sel.categoria, data: String(sel.data).slice(0, 10), descricao: sel.descricao || "", id_membro: sel.id_membro ? String(sel.id_membro) : "" }); setModal("form"); } };
@@ -97,13 +81,13 @@ export default function Financeiro() {
     try {
       if (sel) {
         await api.put(`/financas/${sel.id_financas}/${sel.id_igreja}`, dados);
-        await carregar();
-        setSel({ ...sel, ...dados, contribuinte: id_membro ? membros?.find((m) => m.id_membro === id_membro)?.nome ?? sel.contribuinte : null });
+        const novo = { ...sel, ...dados, contribuinte: id_membro ? membros.find((m) => m.id_membro === id_membro)?.nome ?? sel.contribuinte : null };
+        mudar<Movimento[]>(url, (l) => l.map((x) => (x.id_financas === sel.id_financas ? novo : x)));
+        setSel(novo);
         setModal("det");
         toast.success("Movimentação atualizada!", toastConfig);
       } else {
         await api.post("/financas", { ...dados, id_igreja: sessionStorage.getItem("id_igreja") });
-        await carregar();
         fechar();
         toast.success("Movimentação registrada!", toastConfig);
       }
@@ -181,7 +165,7 @@ export default function Financeiro() {
                 {form.tipo === "Entrada" && (
                   <EditRow icon={User} label="Contribuinte" htmlFor="fm-con">
                     <select id="fm-con" className="ed-in" value={form.id_membro} disabled={!membros} onChange={(e) => setForm({ ...form, id_membro: e.target.value })}>
-                      <option value="">{membros ? "Não identificado" : "Carregando membros..."}</option>
+                      <option value="">{buscandoMembros ? "Carregando membros..." : "Não identificado"}</option>
                       {/* Contribuinte que não está mais na lista (ex.: mudou de igreja) continua aparecendo. */}
                       {sel?.id_membro && sel.contribuinte && membros && !membros.some((m) => m.id_membro === sel.id_membro) && <option value={String(sel.id_membro)}>{sel.contribuinte}</option>}
                       {membros?.map((m) => <option key={m.id_membro} value={String(m.id_membro)}>{m.nome}</option>)}
@@ -240,7 +224,7 @@ export default function Financeiro() {
               <span className="c-val" data-label="Valor"><span className={`val ${m.tipo === "Entrada" ? "pos" : "neg"}`}>{valorTxt(m)}</span></span>
             </div>
           ))}
-          {lista.length === 0 && <p className="empty">{movs.length ? "Nenhuma movimentação neste filtro." : "Nenhuma movimentação registrada ainda."}</p>}
+          {lista.length === 0 && <p className="empty">{carregando ? "Carregando..." : erro ? "Não foi possível carregar as movimentações." : movs.length ? "Nenhuma movimentação neste filtro." : "Nenhuma movimentação registrada ainda."}</p>}
         </div>
       </div>
     </PageShell>

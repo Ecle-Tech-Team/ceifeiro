@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 import { toast, ToastContainer } from "react-toastify";
 import { ArrowDownLeft, ArrowUpRight, ChevronLeft, ChevronRight, Lock, Pencil, PieChart, TriangleAlert, Wallet } from "lucide-react";
 
@@ -9,6 +9,9 @@ import { apiMessage, PageShell } from "@/app/components/ui/PageParts";
 import { brl, cents, toApiValue, toInputValue } from "@/app/utils/money";
 import { brDate } from "@/app/utils/date";
 import api from "@/app/api/api";
+import { useDados } from "@/app/api/dados";
+import { statusDe } from "@/app/api/fila";
+import { rotas } from "@/app/api/rotas";
 
 import "react-toastify/dist/ReactToastify.css";
 
@@ -59,20 +62,11 @@ function Barra({ l, tipo }: { l: Linha; tipo: "sai" | "ent" }) {
 
 export default function Orcamento() {
   const [ano, setAno] = useState(() => Number(new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date()).slice(0, 4)));
-  const [dados, setDados] = useState<Dados | null>(null);
-  const [erro, setErro] = useState("");
-  const [semAcesso, setSemAcesso] = useState(false);
+  const { dados, erro: falha } = useDados<Dados>(rotas.orcamento(ano));
+  const semAcesso = statusDe(falha) === 403;
+  const erro = falha && !dados ? apiMessage(falha, "Não foi possível carregar o orçamento.") : "";
   const [ed, setEd] = useState<Edicao | null>(null);
   const [salvando, setSalvando] = useState(false);
-
-  const carregar = useCallback(() => {
-    setDados(null);
-    api.get<Dados>(`/orcamento/${ano}`).then(({ data }) => { setDados(data); setErro(""); }).catch((e) => {
-      if ((e as { response?: { status?: number } })?.response?.status === 403) setSemAcesso(true);
-      else setErro(apiMessage(e, "Não foi possível carregar o orçamento."));
-    });
-  }, [ano]);
-  useEffect(() => { carregar(); }, [carregar]);
 
   const anoHoje = dados ? Number(dados.hoje.slice(0, 4)) : ano;
   const r = dados ? ritmo(ano, dados.hoje) : null;
@@ -110,7 +104,6 @@ export default function Orcamento() {
     try {
       await api.put(`/orcamento/${ano}`, corpo);
       setEd(null);
-      carregar();
       toast.success(`Orçamento de ${ano} salvo`, toastConfig);
     } catch (e) {
       toast.error(apiMessage(e, "Não foi possível salvar o orçamento."), toastConfig);

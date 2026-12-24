@@ -1,14 +1,16 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 import { toast, ToastContainer } from "react-toastify";
 import { Cake, Calendar, Hash, KeyRound, Lock, Mail, Pencil, Plus, Trash2, UserPlus } from "lucide-react";
 
 import { ConfirmDialog, EditRow, Modal, ViewRow } from "@/app/components/ui/Modal";
-import { apiMessage, initials, PageShell, SearchBox, SortMenu } from "@/app/components/ui/PageParts";
+import { apiMessage, initials, PageShell, SearchBox, SortMenu, Carregando, useAvisoDeFalha } from "@/app/components/ui/PageParts";
 import { birthday, brDate } from "@/app/utils/date";
-import { isMatriz } from "@/app/utils/auth";
 import api from "../../api/api";
+import { ajuste, mudar, noToque, useLista } from "@/app/api/dados";
+import { rotas } from "@/app/api/rotas";
+import { ehDaMatriz, useSessao } from "@/app/utils/sessao";
 
 import "react-toastify/dist/ReactToastify.css";
 
@@ -21,10 +23,13 @@ const toastConfig = { position: "top-center" as const, autoClose: 1800, theme: "
 const ehPastor = (cargo?: string | null) => cargo === "Pastor" || cargo === "Pastor Matriz";
 
 export default function Ceifeiros() {
-  const [ceifeiros, setCeifeiros] = useState<Ceifeiro[]>([]);
+  const sessao = useSessao();
+  const url = rotas.ceifeiros(sessao);
+  const { lista: ceifeiros, erro, carregando } = useLista<Ceifeiro>(url);
+  useAvisoDeFalha(erro, apiMessage(erro, "Erro ao carregar ceifeiros."), toastConfig);
   const [busca, setBusca] = useState("");
   const [ordem, setOrdem] = useState<Sort>("name-asc");
-  const [eu, setEu] = useState<{ id: number; cargo: string | null; igreja: string | null; matriz: boolean }>({ id: 0, cargo: null, igreja: null, matriz: false });
+  const eu = { id: Number(sessao?.id_user), cargo: sessao?.cargo ?? null, igreja: sessao?.id_igreja ?? null, matriz: ehDaMatriz(sessao) };
 
   const [modal, setModal] = useState<"det" | "form" | null>(null);
   const [sel, setSel] = useState<Ceifeiro | null>(null);
@@ -36,23 +41,6 @@ export default function Ceifeiros() {
   const cargos = eu.matriz ? ["Ceifeiro Matriz", "Pastor Matriz"] : ["Ceifeiro", "Pastor"];
   const souPastor = ehPastor(eu.cargo);
   const podeMexer = (o: Ceifeiro) => souPastor || o.id_user === eu.id;
-
-  const carregar = useCallback(async () => {
-    const igreja = sessionStorage.getItem("id_igreja");
-    if (!igreja) return;
-    try {
-      const { data } = await api.get(`/cadastro/ceifeiros/${igreja}`);
-      setCeifeiros(Array.isArray(data) ? data : []);
-    } catch (error) {
-      setCeifeiros([]);
-      toast.error(apiMessage(error, "Erro ao carregar ceifeiros."), toastConfig);
-    }
-  }, []);
-
-  useEffect(() => {
-    setEu({ id: Number(sessionStorage.getItem("id_user")), cargo: sessionStorage.getItem("cargo"), igreja: sessionStorage.getItem("id_igreja"), matriz: isMatriz() });
-    void carregar();
-  }, [carregar]);
 
   const lista = useMemo(() => {
     const termo = busca.trim().toLowerCase();
@@ -96,13 +84,15 @@ export default function Ceifeiros() {
         }
         if (souPastor && form.cargo !== sel.cargo) dados.cargo = form.cargo;
         await api.put(`/cadastro/${sel.id_user}`, dados);
-        await carregar();
-        setSel({ ...sel, ...dados, email: dados.email ?? sel.email, cargo: dados.cargo ?? sel.cargo });
+        // A senha não fica guardada na tela.
+        const { senha: _senha, ...visiveis } = dados;
+        const novo = { ...sel, ...visiveis };
+        mudar<Ceifeiro[]>(url, (l) => l.map((x) => (x.id_user === sel.id_user ? { ...x, ...visiveis } : x)));
+        setSel(novo);
         setModal("det");
         toast.success("Ceifeiro atualizado com sucesso!", toastConfig);
       } else {
         await api.post("/cadastro", { cod_membro: form.cod.trim(), nome: form.nome.trim(), email: form.email.trim(), senha: form.senha, birth: form.nasc, cargo: form.cargo, id_igreja: eu.igreja });
-        await carregar();
         fechar();
         toast.success("Ceifeiro cadastrado com sucesso!", toastConfig);
       }
@@ -113,18 +103,19 @@ export default function Ceifeiros() {
     }
   }
 
-  async function excluir() {
+  // Some da lista na hora; se o servidor recusar, volta com o motivo.
+  function excluir() {
     if (!paraExcluir) return;
-    try {
-      await api.delete(`/cadastro/${paraExcluir.id_user}`);
-      await carregar();
-      fechar();
-      toast.success("Ceifeiro removido com sucesso!", toastConfig);
-    } catch (error) {
-      toast.error(apiMessage(error, "Erro ao remover ceifeiro."), { ...toastConfig, autoClose: 4000 });
-    } finally {
-      setParaExcluir(null);
-    }
+    const id = paraExcluir.id_user;
+    noToque({
+      exclusao: true,
+      enviar: () => api.delete(`/cadastro/${id}`),
+      ajustes: [ajuste<Ceifeiro[]>(url, (l) => l.filter((x) => x.id_user !== id))],
+      ok: () => toast.success("Ceifeiro removido com sucesso!", toastConfig),
+      falhou: (e) => toast.error(apiMessage(e, "Erro ao remover ceifeiro."), { ...toastConfig, autoClose: 4000 }),
+    });
+    setParaExcluir(null);
+    fechar();
   }
 
   const titleLinks = [{ label: "Membros", href: "/pages/membros" }, { label: "Departamentos", href: "/pages/departamentos" }, ...(eu.matriz ? [{ label: "Igrejas", href: "/pages/igrejas" }] : [])];
@@ -215,7 +206,7 @@ export default function Ceifeiros() {
         {souPastor && <button type="button" className="btn-add" onClick={novo}><Plus className="i s20" aria-hidden="true" />Novo Ceifeiro</button>}
       </div>
 
-      {lista.length === 0 ? (
+      {carregando ? <Carregando /> : lista.length === 0 ? (
         <div className="card empty">
           <div style={{ display: "grid", placeItems: "center", width: 64, height: 64, margin: "0 auto 12px", borderRadius: 999, background: "#EAF2EE", color: "#2D6A4F" }}><UserPlus className="i s32" aria-hidden="true" /></div>
           <h3 className="t1" style={{ fontSize: 20, color: "#1f2937" }}>Nenhum ceifeiro encontrado</h3>

@@ -1,14 +1,17 @@
 "use client";
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 import { toast, ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import { Calendar, Package, Plus, Tag } from "lucide-react";
 
 import { MobileSearch, MobileShell, MobileTitle, normalizar } from "@/app/components/mobile/MobileParts";
-import { SortMenu, apiMessage } from "@/app/components/ui/PageParts";
+import { SortMenu, apiMessage, Carregando } from "@/app/components/ui/PageParts";
 import { EditRow, Modal } from "@/app/components/ui/Modal";
 import { brDate } from "@/app/utils/date";
 import api from "@/app/api/api";
+import { useLista } from "@/app/api/dados";
+import { rotas } from "@/app/api/rotas";
+import { useSessao } from "@/app/utils/sessao";
 
 interface Pedido {
   id_pedido: number;
@@ -28,25 +31,12 @@ const badge = (s?: string | null) => (s === "Entregue" ? "badge b-ok" : s === "R
 const hoje = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 
 export default function PedidosMobile() {
-  const [pedidos, setPedidos] = useState<Pedido[]>([]);
-  const [carregado, setCarregado] = useState(false);
+  const { lista: pedidos, carregando } = useLista<Pedido>(rotas.pedidos(useSessao()));
   const [termo, setTermo] = useState("");
   const [ordem, setOrdem] = useState<Ordem>("recent");
   const [novo, setNovo] = useState(false);
   const [d, setD] = useState({ nome: "", cat: "", qtd: "1", data: hoje() });
   const [enviando, setEnviando] = useState(false);
-
-  const carregar = useCallback(async () => {
-    try {
-      const { data } = await api.get(`/pedido/${sessionStorage.getItem("id_igreja")}`);
-      setPedidos(Array.isArray(data) ? data : []);
-    } catch {
-      setPedidos([]);
-    } finally {
-      setCarregado(true);
-    }
-  }, []);
-  useEffect(() => { void carregar(); }, [carregar]);
 
   const lista = useMemo(() => {
     const q = normalizar(termo);
@@ -74,7 +64,6 @@ export default function PedidosMobile() {
       setNovo(false);
       setOrdem("recent");
       toast.success("Pedido enviado com sucesso!", { position: "top-center", autoClose: 1500 });
-      await carregar();
     } catch (error) {
       toast.error(apiMessage(error, "Não foi possível enviar o pedido."), { position: "top-center", autoClose: 4000 });
     } finally {
@@ -91,7 +80,8 @@ export default function PedidosMobile() {
         <button type="button" className="btn-add" style={{ gridColumn: "1 / -1" }} onClick={abrirNovo}><Plus className="i s20" aria-hidden="true" />Novo Pedido</button>
       </div>
 
-      {carregado && lista.length === 0 && <p className="card empty">{termo ? "Nenhum pedido encontrado." : "Nenhum pedido feito ainda."}</p>}
+      {carregando && <Carregando />}
+      {!carregando && lista.length === 0 && <p className="card empty">{termo ? "Nenhum pedido encontrado." : "Nenhum pedido feito ainda."}</p>}
       {lista.map((p) => (
         <div key={p.id_pedido} className="card" style={{ display: "flex", flexDirection: "column", gap: 6, padding: 16 }}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useState } from "react";
 import Link from "next/link";
 import { toast, ToastContainer } from "react-toastify";
 import { CalendarDays, ChevronLeft, Info } from "lucide-react";
@@ -11,6 +11,8 @@ import { Modal } from "@/app/components/ui/Modal";
 import { apiMessage } from "@/app/components/ui/PageParts";
 import { brDate } from "@/app/utils/date";
 import api from "@/app/api/api";
+import { ajuste, noToque, useDados } from "@/app/api/dados";
+import { rotas } from "@/app/api/rotas";
 
 import "react-toastify/dist/ReactToastify.css";
 
@@ -31,45 +33,31 @@ const TRANSP = { carro: "Carro próprio", van: "Van da igreja", onibus: "Ônibus
 const toastConfig = { position: "top-center" as const, autoClose: 1800, theme: "colored" as const };
 
 export default function MinhasEscalas() {
-  const [dados, setDados] = useState<Dados | null>(null);
-  const [erro, setErro] = useState("");
+  const { dados, erro: falha } = useDados<Dados>(rotas.minhasEscalas);
+  const erro = falha && !dados ? apiMessage(falha, "Não foi possível carregar as suas escalas.") : "";
   const [troca, setTroca] = useState<Item | null>(null);
   const [motivo, setMotivo] = useState("");
-  const [ocupado, setOcupado] = useState(false);
 
-  const carregar = useCallback(async () => {
-    setErro("");
-    try {
-      const { data } = await api.get<Dados>("/escala/minhas");
-      setDados(data);
-    } catch (e) {
-      setErro(apiMessage(e, "Não foi possível carregar as suas escalas."));
-    }
-  }, []);
-  useEffect(() => { void carregar(); }, [carregar]);
-
-  async function responder(item: Item, acao: "ok" | "troca", texto?: string) {
-    setOcupado(true);
-    try {
-      const { data } = await api.put<{ status: Status; motivo: string | null }>(`/escala/minhas/${item.id_item}`, { acao, motivo: texto });
-      setDados((d) => d && { ...d, itens: d.itens.map((x) => (x.id_item === item.id_item ? { ...x, status: data.status, motivo: data.motivo } : x)) });
-      setTroca(null);
-      toast.success(acao === "ok" ? "Presença confirmada" : "Pedido enviado ao pastor", toastConfig);
-    } catch (e) {
-      toast.error(apiMessage(e, "Não foi possível enviar a resposta."), toastConfig);
-    } finally { setOcupado(false); }
+  // A resposta aparece no toque; se o servidor recusar, volta ao que era e explica.
+  const falhou = (e: unknown) => toast.error(apiMessage(e, "Não foi possível enviar a resposta."), toastConfig);
+  function responder(item: Item, acao: "ok" | "troca", texto?: string) {
+    const novo = { status: acao, motivo: acao === "troca" ? texto?.trim() ?? null : null };
+    noToque({
+      enviar: () => api.put(`/escala/minhas/${item.id_item}`, { acao, motivo: texto }),
+      ajustes: [ajuste<Dados>(rotas.minhasEscalas, (d) => ({ ...d, itens: d.itens.map((x) => (x.id_item === item.id_item ? { ...x, ...novo } : x)) }))],
+      ok: () => toast.success(acao === "ok" ? "Presença confirmada" : "Pedido enviado ao pastor", toastConfig),
+      falhou,
+    });
+    setTroca(null);
   }
 
-  async function responderVisita(v: Visita, acao: "vai" | "nao") {
-    setOcupado(true);
-    try {
-      await api.put(`/escala/minhas/visita/${v.id_part}`, { acao });
-      setDados((d) => d && { ...d, visitas: (d.visitas ?? []).map((x) => (x.id_part === v.id_part ? { ...x, status: acao } : x)) });
-      setDados((d) => d && { ...d, visitas: (d.visitas ?? []).map((x) => (x.id_part === v.id_part ? { ...x, refazer: false } : x)) });
-      toast.success(acao === "vai" ? "Você entrou na lista de quem vai" : "Avisamos o líder que você não vai", toastConfig);
-    } catch (e) {
-      toast.error(apiMessage(e, "Não foi possível enviar a resposta."), toastConfig);
-    } finally { setOcupado(false); }
+  function responderVisita(v: Visita, acao: "vai" | "nao") {
+    noToque({
+      enviar: () => api.put(`/escala/minhas/visita/${v.id_part}`, { acao }),
+      ajustes: [ajuste<Dados>(rotas.minhasEscalas, (d) => ({ ...d, visitas: (d.visitas ?? []).map((x) => (x.id_part === v.id_part ? { ...x, status: acao, refazer: false } : x)) }))],
+      ok: () => toast.success(acao === "vai" ? "Você entrou na lista de quem vai" : "Avisamos o líder que você não vai", toastConfig),
+      falhou,
+    });
   }
 
   // Cultos e visitas numa lista só, por data.
@@ -93,7 +81,7 @@ export default function MinhasEscalas() {
           </div>
           <div className="mx-f">
             <button type="button" className="btn ghost" onClick={() => setTroca(null)}>Cancelar</button>
-            <button type="submit" className="btn pri" disabled={ocupado || motivo.trim().length < 3}>{ocupado ? "Enviando..." : "Enviar pedido"}</button>
+            <button type="submit" className="btn pri" disabled={motivo.trim().length < 3}>Enviar pedido</button>
           </div>
         </Modal>
         <ToastContainer />
@@ -132,11 +120,11 @@ export default function MinhasEscalas() {
               </div>
               {v.status === "sem" ? (
                 <div className="me-a">
-                  <button type="button" className="btn" disabled={ocupado} onClick={() => responderVisita(v, "nao")}>Não vou</button>
-                  <button type="button" className="btn pri" disabled={ocupado} onClick={() => responderVisita(v, "vai")}>Vou</button>
+                  <button type="button" className="btn" onClick={() => responderVisita(v, "nao")}>Não vou</button>
+                  <button type="button" className="btn pri" onClick={() => responderVisita(v, "vai")}>Vou</button>
                 </div>
               ) : (
-                <button type="button" className="btn ghost" style={{ alignSelf: "flex-start", paddingLeft: 0 }} disabled={ocupado}
+                <button type="button" className="btn ghost" style={{ alignSelf: "flex-start", paddingLeft: 0 }}
                   onClick={() => responderVisita(v, v.status === "vai" ? "nao" : "vai")}>{v.status === "vai" ? "Não vou mais" : "Mudei de ideia, vou"}</button>
               )}
             </div>
@@ -160,12 +148,12 @@ export default function MinhasEscalas() {
             {e.status === "troca" && e.motivo && <p className="list-n">Seu motivo: “{e.motivo}”</p>}
             {e.status === "pend" && (
               <div className="me-a">
-                <button type="button" className="btn" disabled={ocupado} onClick={() => { setMotivo(""); setTroca(e); }}>Pedir troca</button>
-                <button type="button" className="btn pri" disabled={ocupado} onClick={() => responder(e, "ok")}>Confirmar</button>
+                <button type="button" className="btn" onClick={() => { setMotivo(""); setTroca(e); }}>Pedir troca</button>
+                <button type="button" className="btn pri" onClick={() => responder(e, "ok")}>Confirmar</button>
               </div>
             )}
             {e.status === "ok" && (
-              <button type="button" className="btn ghost" style={{ alignSelf: "flex-start", paddingLeft: 0 }} disabled={ocupado} onClick={() => { setMotivo(""); setTroca(e); }}>Não vou poder ir</button>
+              <button type="button" className="btn ghost" style={{ alignSelf: "flex-start", paddingLeft: 0 }} onClick={() => { setMotivo(""); setTroca(e); }}>Não vou poder ir</button>
             )}
           </div>
         );

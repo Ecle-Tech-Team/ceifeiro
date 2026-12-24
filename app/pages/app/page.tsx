@@ -1,5 +1,5 @@
 'use client'
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Image from 'next/image';
 import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
@@ -8,6 +8,7 @@ import {
   Info, ListMusic, Lock, LogOut, MapPin, Menu, Music, MoreHorizontal, Plus, Search, Trash2, Type, Users, X,
 } from 'lucide-react';
 
+import { fila } from '@/app/api/fila';
 import { Modal } from '@/app/components/ui/Modal';
 import { TermosConteudo } from '@/app/components/auth/Termos';
 import { CartaoFrente, CartaoVerso, DadosCarteirinha } from '@/app/components/carteirinha/Carteirinha';
@@ -56,6 +57,13 @@ function CartaoEvento({ e, onAbrir }: { e: ItemAgenda; onAbrir: () => void }) {
       <div><p className="ad-ev-t">{e.titulo}</p><p className="ad-ev-s">{quando(e.data, e.hora)}</p><span className={TAG[e.origem][0]}>{e.grupo?.tipo === 'apresentacao' && e.grupo.na_igreja ? 'Apresentação do grupo' : e.origem === 'grupo' ? `Apresentação · ${e.igreja?.dep_nome ?? 'grupo'}` : TAG[e.origem][1]}</span></div>
     </div>
   );
+}
+
+// O que acabou de ser tocado (favorito, presença) pode ainda estar a caminho: a leitura espera
+// chegar, senão traria a situação de antes do toque.
+async function ler<T>(url: string, params?: Record<string, string>) {
+  await fila.esvaziar();
+  return appApi.get<T>(url, params ? { params } : undefined);
 }
 
 export default function AppMembro() {
@@ -128,7 +136,7 @@ export default function AppMembro() {
     appApi.get<Inicio>('/inicio').then(({ data }) => setInicio(data)).catch((e) => falha(e, 'Não foi possível carregar o início.'));
   }, [falha]);
   const carregarAgendaGrupo = useCallback(() => {
-    appApi.get<EventoGrupo[]>('/grupo/agenda').then(({ data }) => setAgendaGrupo(data)).catch((e) => falha(e, 'Não foi possível carregar a agenda do grupo.'));
+    ler<EventoGrupo[]>('/grupo/agenda').then(({ data }) => setAgendaGrupo(data)).catch((e) => falha(e, 'Não foi possível carregar a agenda do grupo.'));
   }, [falha]);
   const carregarIgreja = useCallback(() => {
     appApi.get<{ agenda: ItemIgreja[]; avisos: Aviso[] }>('/igreja').then(({ data }) => setIgreja(data)).catch((e) => falha(e, 'Não foi possível carregar a agenda da igreja.'));
@@ -150,7 +158,7 @@ export default function AppMembro() {
     if (tela === 'adoracao' && !inicio) carregarInicio();
     if (tela === 'igreja' || tela === 'agenda') carregarIgreja();
     if (tela === 'agenda' && temGrupo) carregarAgendaGrupo();
-    if (tela === 'favoritos') appApi.get<HinoResumo[]>('/favoritos').then(({ data }) => setFavs(data)).catch((e) => falha(e, 'Não foi possível carregar os favoritos.'));
+    if (tela === 'favoritos') ler<HinoResumo[]>('/favoritos').then(({ data }) => setFavs(data)).catch((e) => falha(e, 'Não foi possível carregar os favoritos.'));
     if (tela === 'biblioteca' || tela === 'playlist') carregarPlaylists();
     if (tela === 'notificacoes') appApi.get<Notif[]>('/notificacoes').then(({ data }) => { setNotifs(data); setInicio((i) => (i ? { ...i, nao_lidas: 0 } : i)); }).catch((e) => falha(e, 'Não foi possível carregar os avisos.'));
     if (tela === 'grupo' || tela === 'componentes') carregarGrupo();
@@ -168,31 +176,70 @@ export default function AppMembro() {
     const id = window.setTimeout(() => {
       setErroHinos(false);
       const req = tela === 'pesquisa'
-        ? (termo ? appApi.get<HinoResumo[]>('/busca', { params: { q: termo } }) : Promise.resolve({ data: null as HinoResumo[] | null }))
-        : appApi.get<HinoResumo[]>(`/hinos/${tela === 'hinos' ? 'geral' : eu.hinario}`, { params: termo ? { q: termo } : {} });
+        ? (termo ? ler<HinoResumo[]>('/busca', { q: termo }) : Promise.resolve({ data: null as HinoResumo[] | null }))
+        : ler<HinoResumo[]>(`/hinos/${tela === 'hinos' ? 'geral' : eu.hinario}`, termo ? { q: termo } : undefined);
       req.then(({ data }) => { if (!ativo) return; if (tela === 'pesquisa') setBusca(data); else setLista(data); })
         .catch((e) => { if (!ativo) return; if (statusErro(e) === 503) setErroHinos(true); else falha(e, 'Não foi possível carregar os hinos.'); if (tela !== 'pesquisa') setLista([]); });
     }, termo ? 250 : 0);
     return () => { ativo = false; window.clearTimeout(id); };
   }, [tela, q, eu, falha]);
 
+  // Hinos já abertos reabrem na hora. Não dá para buscar antes do toque: a API põe cada hino lido
+  // nos "vistos recentemente".
+  const hinos = useRef(new Map<string, Hino>());
+  const pedido = useRef('');
+  // O que mudar no hino aberto (favorito, playlist, cifra) vale também para a próxima vez.
+  useEffect(() => { if (hino) hinos.current.set(chave(hino), hino); }, [hino]);
+
   async function abrirHino(h: { hinario: string; numero: number }) {
+    const k = chave(h);
+    pedido.current = k;
+    const guardado = hinos.current.get(k);
+    if (guardado) { setHino(guardado); ir('hino'); }
     try {
-      const { data } = await appApi.get<Hino>(`/hino/${h.hinario}/${h.numero}`);
-      setHino(data); ir('hino');
-    } catch (e) { falha(e, 'Não foi possível abrir o hino.'); }
+      const { data } = await ler<Hino>(`/hino/${h.hinario}/${h.numero}`);
+      if (pedido.current !== k) return; // já tocou em outro
+      if (guardado) setHino((x) => (x && chave(x) === k && !fila.ver().pendentes ? data : x));
+      else { setHino(data); ir('hino'); }
+    } catch (e) { if (!guardado && pedido.current === k) falha(e, 'Não foi possível abrir o hino.'); }
   }
 
-  async function favoritar(h: HinoResumo | Hino) {
+  // O coração muda no toque; se o servidor recusar, volta.
+  function favoritar(h: HinoResumo | Hino) {
     const ligar = !h.fav;
-    try {
-      await (ligar ? appApi.put(`/favoritos/${h.hinario}/${h.numero}`) : appApi.delete(`/favoritos/${h.hinario}/${h.numero}`));
-      const troca = <T extends HinoResumo>(arr: T[] | null) => arr?.map((x) => (chave(x) === chave(h) ? { ...x, fav: ligar } : x)) ?? null;
+    const marcar = (fav: boolean) => {
+      const troca = <T extends HinoResumo>(arr: T[] | null) => arr?.map((x) => (chave(x) === chave(h) ? { ...x, fav } : x)) ?? null;
       setLista(troca); setBusca(troca);
-      setFavs((f) => (ligar ? f : f?.filter((x) => chave(x) !== chave(h)) ?? null));
-      setHino((x) => (x && chave(x) === chave(h) ? { ...x, fav: ligar } : x));
-      flash(ligar ? 'Guardado nos favoritos' : 'Removido dos favoritos');
-    } catch (e) { falha(e, 'Não foi possível mudar o favorito.'); }
+      setFavs((f) => {
+        if (!f) return f;
+        const resto = f.filter((x) => chave(x) !== chave(h));
+        return fav ? [{ hinario: h.hinario, numero: h.numero, titulo: h.titulo, autor: h.autor, fav }, ...resto] : resto;
+      });
+      const guardado = hinos.current.get(chave(h));
+      if (guardado) hinos.current.set(chave(h), { ...guardado, fav });
+      setHino((x) => (x && chave(x) === chave(h) ? { ...x, fav } : x));
+    };
+    marcar(ligar);
+    flash(ligar ? 'Guardado nos favoritos' : 'Removido dos favoritos');
+    const url = `/favoritos/${h.hinario}/${h.numero}`;
+    fila.incluir({
+      enviar: () => (ligar ? appApi.put(url) : appApi.delete(url)),
+      exclusao: !ligar,
+      ok: () => {},
+      falhou: (e) => { marcar(!ligar); if (e) falha(e, 'Não foi possível mudar o favorito.'); },
+    });
+  }
+
+  // Preferências da conta: mesma ideia.
+  function preferir(novo: Partial<Pick<Eu, 'notificacoes' | 'hinario'>>) {
+    if (!eu) return;
+    const antes = Object.fromEntries(Object.keys(novo).map((k) => [k, eu[k as keyof Eu]])) as Partial<Eu>;
+    setEu({ ...eu, ...novo });
+    fila.incluir({
+      enviar: () => appApi.put<Eu>('/eu', novo),
+      ok: () => {},
+      falhou: (e) => { setEu((x) => x && { ...x, ...antes }); if (e) falha(e, 'Não foi possível mudar.'); },
+    });
   }
 
   // ---- Agenda combinada (grupo + igreja) ----
@@ -205,14 +252,21 @@ export default function AppMembro() {
   const agendaTela = [...(filtro !== 'igreja' ? itensGrupo : []), ...(filtro !== 'grupo' ? itensIgreja : [])].filter((e) => e.data >= hoje).sort(ordenar);
   const proximos = (temGrupo ? [...itensGrupo, ...itensIgreja] : itensIgreja).filter((e) => e.data >= hoje).sort(ordenar).slice(0, 3);
 
-  async function presenca(st: 'vai' | 'nao') {
+  function presenca(st: 'vai' | 'nao') {
     const g = evSel?.grupo;
-    if (!g) return;
-    try {
-      const { data } = await appApi.put<EventoGrupo>(`/grupo/agenda/${g.id}/presenca`, { status: st });
-      setAgendaGrupo((a) => a?.map((x) => (x.id === data.id ? data : x)) ?? null);
-      setEvSel((e) => (e ? { ...e, grupo: data } : e));
-    } catch (e) { falha(e, 'Não foi possível salvar a resposta.'); }
+    if (!g || g.minha === st) return;
+    const aplicar = (novo: EventoGrupo) => {
+      setAgendaGrupo((a) => a?.map((x) => (x.id === novo.id ? novo : x)) ?? null);
+      setEvSel((e) => (e?.grupo?.id === novo.id ? { ...e, grupo: novo } : e));
+    };
+    const saiu = (k: 'vai' | 'nao') => (g.minha === k ? 1 : 0), entrou = (k: 'vai' | 'nao') => (st === k ? 1 : 0);
+    aplicar({ ...g, minha: st, vao: g.vao - saiu('vai') + entrou('vai'), nao_vao: g.nao_vao - saiu('nao') + entrou('nao') });
+    fila.incluir({
+      enviar: () => appApi.put<EventoGrupo>(`/grupo/agenda/${g.id}/presenca`, { status: st }),
+      // Com outro toque a caminho, a resposta deste já está velha.
+      ok: (r) => { if (fila.ver().pendentes <= 1) aplicar((r as { data: EventoGrupo }).data); },
+      falhou: (e) => { aplicar(g); if (e) falha(e, 'Não foi possível salvar a resposta.'); },
+    });
   }
 
   function novoEvento() {
@@ -325,6 +379,7 @@ export default function AppMembro() {
   }
 
   async function sair() {
+    await fila.esvaziar();
     try { await appApi.post('/sair'); } catch { /* a sessão some de qualquer jeito */ }
     router.replace('/pages/entrarApp');
   }
@@ -553,7 +608,7 @@ export default function AppMembro() {
           <>
             <button type="button" className="ad-back" onClick={voltar}><ChevronLeft className="i s18" aria-hidden="true" />Voltar</button>
             <h1 className="mtitle">Notificações</h1>
-            <label className="chk"><input type="checkbox" checked={eu.notificacoes} onChange={async (e) => { try { const { data } = await appApi.put<Eu>('/eu', { notificacoes: e.target.checked }); setEu(data); } catch (err) { falha(err, 'Não foi possível mudar.'); } }} />Mostrar o ponto vermelho quando chegar aviso novo</label>
+            <label className="chk"><input type="checkbox" checked={eu.notificacoes} onChange={(e) => preferir({ notificacoes: e.target.checked })} />Mostrar o ponto vermelho quando chegar aviso novo</label>
             {notifs ? (notifs.length ? (
               <div className="card ad-list">
                 {notifs.map((n) => <div key={n.id_notif} className="ad-li" style={{ cursor: 'default', alignItems: 'flex-start' }}><span className="ic"><Bell className="i s20" aria-hidden="true" /></span><span style={{ fontWeight: n.lida ? 700 : 800 }}>{n.titulo}<small>{n.mensagem}</small><small style={{ marginTop: 4, fontSize: 12 }}>{new Date(n.criado_em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</small></span></div>)}
@@ -697,7 +752,7 @@ export default function AppMembro() {
             <p className="list-n" style={{ marginTop: -8 }}>O hinário que abre em Adoração › Hinário. A busca procura em todos.</p>
             <div className="card ad-list">
               {(['harpa', 'ccb'] as const).map((k) => (
-                <button key={k} type="button" className="ad-li" aria-pressed={eu.hinario === k} onClick={async () => { try { const { data } = await appApi.put<Eu>('/eu', { hinario: k }); setEu(data); setLista(null); flash(`Hinário: ${NOME_HINARIO[k]}`); } catch (e) { falha(e, 'Não foi possível mudar.'); } }}>
+                <button key={k} type="button" className="ad-li" aria-pressed={eu.hinario === k} onClick={() => { if (eu.hinario !== k) { preferir({ hinario: k }); setLista(null); } flash(`Hinário: ${NOME_HINARIO[k]}`); }}>
                   <span>{NOME_HINARIO[k]}</span>{eu.hinario === k && <Check className="chev" style={{ color: 'var(--marca)', width: 22, height: 22 }} aria-hidden="true" />}
                 </button>
               ))}

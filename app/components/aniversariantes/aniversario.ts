@@ -1,17 +1,9 @@
-// Aniversariantes do mês: busca na API e as contas de data (hoje, idade, dia da semana) e o
+// Aniversariantes do mês: as contas de data (hoje, idade, dia da semana) e o
 // link para parabenizar pelo WhatsApp. Datas de nascimento são só dia (AAAA-MM-DD), sem fuso.
-import api from "@/app/api/api";
-
 export type Aniversariante = { id_membro: number; nome: string; numero: string | null; birth: string; departamento: string | null };
 
 export const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 const SEMANA = ["Domingo", "Segunda-feira", "Terça-feira", "Quarta-feira", "Quinta-feira", "Sexta-feira", "Sábado"];
-
-// mes: 0 a 11, como no Date.
-export async function buscarAniversariantes(mes: number): Promise<Aniversariante[]> {
-  const { data } = await api.get<Aniversariante[]>(`/membro/aniversariantes/${mes + 1}`);
-  return Array.isArray(data) ? data : [];
-}
 
 export type Quando = "pass" | "hoje" | "prox";
 

@@ -9,6 +9,9 @@ import { ArrowRight, Info, Lock, Mail } from "lucide-react";
 
 import { AuthInput, AuthShell, EMAIL_RE, PasswordInput } from "@/app/components/auth/AuthParts";
 import api from "../../api/api";
+import { adiantar, esquecerTudo } from "../../api/dados";
+import { leiturasDe } from "../../api/rotas";
+import { avisarAbas, lerSessao } from "../../utils/sessao";
 
 type Erros = { email?: string; senha?: string };
 
@@ -28,7 +31,9 @@ export default function Login() {
         setExpirou(true);
       }
     } catch { /* armazenamento indisponível */ }
-  }, []);
+    router.prefetch("/pages/inicio");
+    router.prefetch("/pages/inicioMobile");
+  }, [router]);
 
   async function entrar(event: React.FormEvent) {
     event.preventDefault();
@@ -47,6 +52,7 @@ export default function Login() {
     try {
       const { data } = await api.post("/login", { email: e, senha });
       const user = data.user;
+      esquecerTudo();
       sessionStorage.setItem("id_user", user.id_user);
       sessionStorage.setItem("nome", user.nome);
       sessionStorage.setItem("cargo", user.cargo);
@@ -54,9 +60,10 @@ export default function Login() {
       sessionStorage.setItem("email", e);
       sessionStorage.setItem("id_matriz", user.id_matriz);
 
-      toast.success("Login realizado com sucesso!", { position: "top-center", autoClose: 1200 });
       const destino = user.cargo === "Pastor" || user.cargo === "Pastor Matriz" ? "/pages/inicio" : "/pages/inicioMobile";
-      setTimeout(() => router.push(destino, { scroll: false }), 1200);
+      avisarAbas(String(user.id_user));
+      void adiantar(leiturasDe(destino, lerSessao()));
+      router.push(destino, { scroll: false });
     } catch (error) {
       setEnviando(false);
       const status = axios.isAxiosError(error) ? error.response?.status : undefined;

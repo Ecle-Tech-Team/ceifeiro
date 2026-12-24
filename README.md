@@ -21,6 +21,20 @@ npm install
 npm run dev
 ```
 
+## Dados e navegação
+
+As telas não chamam `api.get` direto: usam o que já está na memória da aba e se atualizam por trás.
+
+- `app/api/rotas.ts`: as leituras de cada tela. Tela nova entra aqui para ser carregada antes do toque.
+  Leituras que a API registra como atividade (exportar dados, emitir recibo) ficam de fora.
+- `app/api/dados.ts`: `useLista`, `useDados` e `useTotal` leem; `mudar` ajusta a tela depois de um `PUT`
+  confirmado; `noToque` mostra o resultado no toque e desfaz se o servidor recusar. Qualquer gravação
+  faz a tela aberta se reler sozinha: não é preciso recarregar a lista depois de salvar.
+- `app/api/fila.ts`: envios do `noToque`, um por vez e com novas tentativas. Só para o que pode ser repetido
+  sem efeito extra (excluir, marcar como X). Cadastros esperam o servidor. Testes: `npm test` (Node 22.18+).
+- Tudo fica só na memória da aba. Sai dela ao sair da conta (em todas as abas), quando a sessão é revogada,
+  quando a pessoa perde a permissão e, para telas fechadas, depois de 5 minutos.
+
 ## Marca e estilos
 
 - `MARCA.md`: logo, cores e regras de uso da marca Ceifeiro. Os arquivos ficam em `public/marca/`.

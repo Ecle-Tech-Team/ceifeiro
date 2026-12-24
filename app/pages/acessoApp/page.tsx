@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
+import Link from "next/link";
 import { createPortal } from "react-dom";
 import QRCode from "qrcode";
 import { toast, ToastContainer } from "react-toastify";
@@ -12,6 +13,9 @@ import { whatsapp } from "@/app/components/recibo/Recibo";
 import { brDate } from "@/app/utils/date";
 import { displayPhone } from "@/app/utils/phone";
 import api from "@/app/api/api";
+import { useDados } from "@/app/api/dados";
+import { statusDe } from "@/app/api/fila";
+import { rotas } from "@/app/api/rotas";
 
 import "react-toastify/dist/ReactToastify.css";
 
@@ -60,9 +64,9 @@ function subStatus(m: Membro) {
 }
 
 export default function AcessoApp() {
-  const [dados, setDados] = useState<Painel | null>(null);
-  const [erro, setErro] = useState("");
-  const [semAcesso, setSemAcesso] = useState(false);
+  const { dados, erro: falha } = useDados<Painel>(rotas.acesso);
+  const semAcesso = statusDe(falha) === 403;
+  const erro = falha && !dados ? apiMessage(falha, "Não foi possível carregar o acesso ao app.") : "";
   const [filtro, setFiltro] = useState("todos");
   const [ocupado, setOcupado] = useState(false);
   // Convite de uma pessoa: escolher o canal, gerar e mandar.
@@ -75,14 +79,6 @@ export default function AcessoApp() {
   const [recusa, setRecusa] = useState<{ p: Pedido; msg: string } | null>(null);
   const [trocaCel, setTrocaCel] = useState<Pedido | null>(null);
   const [revogar, setRevogar] = useState<Membro | null>(null);
-
-  const carregar = useCallback(() => {
-    api.get<Painel>("/acesso").then(({ data }) => { setDados(data); setErro(""); }).catch((e) => {
-      if ((e as { response?: { status?: number } })?.response?.status === 403) setSemAcesso(true);
-      else setErro(apiMessage(e, "Não foi possível carregar o acesso ao app."));
-    });
-  }, []);
-  useEffect(() => { carregar(); }, [carregar]);
 
   useEffect(() => {
     if (!convite) { setQr(""); return; }
@@ -112,7 +108,6 @@ export default function AcessoApp() {
         : await api.post<Convite>(`/acesso/convite/${alvo.id_membro}`);
       setConvite(data);
       if (canal === "whats") { abrirWhats(data); toast.success(pedido ? `${data.primeiro} recebeu o código para criar a senha` : "Convite pronto no WhatsApp", toastConfig); fechar(); }
-      carregar();
     } catch (e) { toast.error(apiMessage(e, "Não foi possível gerar o convite."), toastConfig); } finally { setOcupado(false); }
   }
   function fechar() { setAlvo(null); setConvite(null); setCanal("whats"); }
@@ -121,7 +116,6 @@ export default function AcessoApp() {
     setOcupado(true);
     try {
       const { data } = await api.post<{ convites: Convite[] }>("/acesso/convites");
-      carregar();
       if (!data.convites.length) { setLote(null); toast.info("Ninguém para convidar agora.", toastConfig); return; }
       setLote({ etapa: "enviar", lista: data.convites, i: 0 });
     } catch (e) { toast.error(apiMessage(e, "Não foi possível gerar os convites."), toastConfig); } finally { setOcupado(false); }
@@ -130,14 +124,14 @@ export default function AcessoApp() {
   async function confirmarRecusa() {
     if (!recusa) return;
     setOcupado(true);
-    try { await api.post(`/acesso/pedido/${recusa.p.id_pedido}/recusar`, { mensagem: recusa.msg }); setRecusa(null); carregar(); toast.success("Pedido recusado. A pessoa vê a mensagem no app.", toastConfig); }
+    try { await api.post(`/acesso/pedido/${recusa.p.id_pedido}/recusar`, { mensagem: recusa.msg }); setRecusa(null); toast.success("Pedido recusado. A pessoa vê a mensagem no app.", toastConfig); }
     catch (e) { toast.error(apiMessage(e, "Não foi possível recusar."), toastConfig); } finally { setOcupado(false); }
   }
 
   async function confirmarRevogar() {
     if (!revogar) return;
     setOcupado(true);
-    try { await api.delete(`/acesso/conta/${revogar.id_membro}`); setRevogar(null); carregar(); toast.success("Acesso retirado", toastConfig); }
+    try { await api.delete(`/acesso/conta/${revogar.id_membro}`); setRevogar(null); toast.success("Acesso retirado", toastConfig); }
     catch (e) { toast.error(apiMessage(e, "Não foi possível tirar o acesso."), toastConfig); } finally { setOcupado(false); }
   }
 
@@ -177,7 +171,7 @@ export default function AcessoApp() {
                 <div className="aa-act">
                   <button type="button" className="btn" onClick={() => setRecusa({ p, msg: "Procure a secretaria depois do culto de domingo para fazer seu cadastro." })}>Recusar</button>
                   {p.match === "nao"
-                    ? <a className="btn pri" href="/pages/membros">Cadastrar membro</a>
+                    ? <Link className="btn pri" href="/pages/membros">Cadastrar membro</Link>
                     : <button type="button" className="btn pri" onClick={() => (p.match === "meio" ? setTrocaCel(p) : (setCanal("whats"), setAlvo(p)))}>Aprovar</button>}
                 </div>
               </div>
@@ -206,7 +200,7 @@ export default function AcessoApp() {
                 <div className="aa-st"><span className={ST[m.status][0]}>{ST[m.status][1]}</span>{subStatus(m) && <small>{subStatus(m)}</small>}</div>
                 <div className="aa-act">
                   {m.status === "ativo" && <button type="button" className="btn" onClick={() => setRevogar(m)}><UserMinus className="i s18" aria-hidden="true" />Tirar acesso</button>}
-                  {m.status === "semcel" && <a className="btn" href="/pages/membros">Editar cadastro</a>}
+                  {m.status === "semcel" && <Link className="btn" href="/pages/membros">Editar cadastro</Link>}
                   {(m.status === "conv" || m.status === "venc" || m.status === "sem") && <button type="button" className="btn pri" onClick={() => { setCanal("whats"); setAlvo(m); }}>{ST[m.status][2]}</button>}
                 </div>
               </div>

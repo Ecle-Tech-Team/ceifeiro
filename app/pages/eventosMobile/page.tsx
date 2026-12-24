@@ -1,12 +1,14 @@
 "use client";
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 import { Calendar, ChevronRight, Clock, MapPin } from "lucide-react";
 
 import { MobileSearch, MobileShell, MobileTitle, normalizar } from "@/app/components/mobile/MobileParts";
-import { SortMenu } from "@/app/components/ui/PageParts";
+import { SortMenu, Carregando } from "@/app/components/ui/PageParts";
 import { Modal, ViewRow } from "@/app/components/ui/Modal";
 import { brDate, dateTile, whenLong, whenShort } from "@/app/utils/date";
-import api from "@/app/api/api";
+import { useLista } from "@/app/api/dados";
+import { rotas } from "@/app/api/rotas";
+import { useSessao } from "@/app/utils/sessao";
 
 interface Evento {
   id_evento: number;
@@ -26,19 +28,10 @@ const daMatriz = (e: Evento) => e.tipo_evento === "matriz" || e.is_global === tr
 const tag = (e: Evento) => (daMatriz(e) ? { cls: "tag tag-mat", label: "Evento da Matriz" } : { cls: "tag tag-loc", label: "Evento Local" });
 
 export default function EventosMobile() {
-  const [eventos, setEventos] = useState<Evento[]>([]);
-  const [carregado, setCarregado] = useState(false);
+  const { lista: eventos, carregando } = useLista<Evento>(rotas.eventos(useSessao()));
   const [termo, setTermo] = useState("");
   const [ordem, setOrdem] = useState<Ordem>("recent");
   const [aberto, setAberto] = useState<Evento | null>(null);
-
-  useEffect(() => {
-    const igreja = sessionStorage.getItem("id_igreja");
-    api.get(`/evento/matriz/${igreja}`)
-      .then(({ data }) => setEventos(Array.isArray(data) ? data : []))
-      .catch(() => setEventos([]))
-      .finally(() => setCarregado(true));
-  }, []);
 
   const lista = useMemo(() => {
     const q = normalizar(termo);
@@ -60,7 +53,8 @@ export default function EventosMobile() {
         <SortMenu options={ORDENS} value={ordem} onChange={setOrdem} />
       </div>
 
-      {carregado && lista.length === 0 && <p className="card empty">{termo ? "Nenhum evento encontrado." : "Nenhum evento cadastrado."}</p>}
+      {carregando && <Carregando />}
+      {!carregando && lista.length === 0 && <p className="card empty">{termo ? "Nenhum evento encontrado." : "Nenhum evento cadastrado."}</p>}
       {lista.map((e) => {
         const d = dateTile(e.data_inicio);
         const t = tag(e);

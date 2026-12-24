@@ -10,6 +10,9 @@ import { ConfirmDialog, EditRow, Modal, ViewRow } from '@/app/components/ui/Moda
 import { brDate, parseDateOnly } from '@/app/utils/date';
 import { TermosConteudo } from '@/app/components/auth/Termos';
 import api from '@/app/api/api';
+import { avisarAbas } from '@/app/utils/sessao';
+import { esquecerTudo, obter } from '@/app/api/dados';
+import { fila } from '@/app/api/fila';
 
 // Estado, regras e modais de Configurações, usados pela tela do pastor e pela do ceifeiro.
 // Cada tela desenha só os seus botões e chama abrir.*; os modais vêm prontos em "modais".
@@ -46,6 +49,8 @@ function fundacao(valor?: string | null) {
 }
 
 const sair = (router: ReturnType<typeof useRouter>) => {
+  esquecerTudo();
+  avisarAbas('');
   sessionStorage.clear();
   localStorage.clear();
   router.push('/pages/login');
@@ -85,6 +90,7 @@ export function useConfiguracoes({ sheet = false }: { sheet?: boolean } = {}) {
   };
 
   const encerrarSessao = async () => {
+    await fila.esvaziar();
     try { await api.post('/login/logout'); } catch { /* Sessão já expirada. */ }
     finally { sair(router); }
   };
@@ -93,7 +99,7 @@ export function useConfiguracoes({ sheet = false }: { sheet?: boolean } = {}) {
     const id = sessionStorage.getItem('id_igreja');
     if (!id) return erro('Igreja não encontrada na sessão. Entre novamente.');
     try {
-      const { data } = await api.get(`/igreja/${id}`);
+      const data = await obter<Igreja>(`/igreja/${id}`);
       const cargo = sessionStorage.getItem('cargo');
       setPodeEditar(cargo === 'Pastor' || cargo === 'Pastor Matriz');
       setIgreja(data);

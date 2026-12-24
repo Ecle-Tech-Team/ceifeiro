@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 import { toast, ToastContainer } from "react-toastify";
 import { AlertTriangle, Boxes, CalendarClock, CircleDollarSign, Hash, Package, Pencil, Plus, Tag, Trash2 } from "lucide-react";
 
@@ -9,6 +9,9 @@ import { apiMessage, PageShell, SearchBox, SortMenu } from "@/app/components/ui/
 import { brDate, parseDateOnly } from "@/app/utils/date";
 import { brl, cents, toApiValue, toInputValue } from "@/app/utils/money";
 import api from "../../api/api";
+import { ajuste, mudar, noToque, useLista } from "@/app/api/dados";
+import { rotas } from "@/app/api/rotas";
+import { useSessao } from "@/app/utils/sessao";
 
 import "react-toastify/dist/ReactToastify.css";
 
@@ -38,7 +41,8 @@ function validade(valor: string) {
 }
 
 export default function Estoque() {
-  const [produtos, setProdutos] = useState<Produto[]>([]);
+  const url = rotas.estoque(useSessao());
+  const { lista: produtos, erro, carregando } = useLista<Produto>(url);
   const [busca, setBusca] = useState("");
   const [ordem, setOrdem] = useState<Sort>("name-asc");
   const [cat, setCat] = useState("todos");
@@ -48,19 +52,6 @@ export default function Estoque() {
   const [form, setForm] = useState<Form>({ nome: "", cod: "", cat: "", qtd: "", preco: "", validade: "" });
   const [salvando, setSalvando] = useState(false);
   const [paraExcluir, setParaExcluir] = useState<Produto | null>(null);
-
-  const carregar = useCallback(async () => {
-    const igreja = sessionStorage.getItem("id_igreja");
-    if (!igreja) return;
-    try {
-      const { data } = await api.get(`/estoque/${igreja}`);
-      setProdutos(Array.isArray(data) ? data : []);
-    } catch {
-      setProdutos([]);
-    }
-  }, []);
-
-  useEffect(() => { void carregar(); }, [carregar]);
 
   const total = (p: Produto) => cents(p.preco_unitario) * BigInt(p.quantidade || 0);
   const kpis = useMemo(() => ({
@@ -101,13 +92,12 @@ export default function Estoque() {
     try {
       if (sel) {
         await api.put(`/estoque/${sel.id_produto}/${sel.id_igreja}`, dados);
-        await carregar();
+        mudar<Produto[]>(url, (l) => l.map((x) => (x.id_produto === sel.id_produto ? { ...x, ...dados } : x)));
         setSel({ ...sel, ...dados });
         setModal("det");
         toast.success("Produto atualizado!", toastConfig);
       } else {
         await api.post("/estoque", dados);
-        await carregar();
         fechar();
         toast.success("Produto adicionado ao estoque!", toastConfig);
       }
@@ -118,18 +108,19 @@ export default function Estoque() {
     }
   }
 
-  async function excluir() {
+  // Some da lista na hora; se o servidor recusar, volta com o motivo.
+  function excluir() {
     if (!paraExcluir) return;
-    try {
-      await api.delete(`/estoque/${paraExcluir.id_produto}`);
-      await carregar();
-      fechar();
-      toast.success("Produto removido.", toastConfig);
-    } catch (error) {
-      toast.error(apiMessage(error, "Erro ao remover produto."), toastConfig);
-    } finally {
-      setParaExcluir(null);
-    }
+    const id = paraExcluir.id_produto;
+    noToque({
+      exclusao: true,
+      enviar: () => api.delete(`/estoque/${id}`),
+      ajustes: [ajuste<Produto[]>(url, (l) => l.filter((x) => x.id_produto !== id))],
+      ok: () => toast.success("Produto removido.", toastConfig),
+      falhou: (e) => toast.error(apiMessage(e, "Erro ao remover produto."), toastConfig),
+    });
+    setParaExcluir(null);
+    fechar();
   }
 
   const tabs: [string, string, number][] = [["todos", "Todos", produtos.length], ...CATEGORIAS.map((c) => [c, CURTA[c] || c, produtos.filter((p) => p.categoria === c).length] as [string, string, number])];
@@ -200,9 +191,9 @@ export default function Estoque() {
       </div>
 
       <div className="kpis">
-        <div className="card kpi"><p className="kpi-l"><Package className="i" aria-hidden="true" />Produtos</p><p className="kpi-v">{produtos.length}</p></div>
-        <div className="card kpi"><p className="kpi-l"><CircleDollarSign className="i" aria-hidden="true" />Valor em estoque</p><p className="kpi-v">{brl(kpis.valor)}</p></div>
-        <div className="card kpi"><p className="kpi-l"><AlertTriangle className="i" aria-hidden="true" />Vencem em até {ALERTA_DIAS} dias</p><p className="kpi-v">{kpis.vencendo}</p></div>
+        <div className="card kpi"><p className="kpi-l"><Package className="i" aria-hidden="true" />Produtos</p><p className="kpi-v">{carregando || erro ? "—" : produtos.length}</p></div>
+        <div className="card kpi"><p className="kpi-l"><CircleDollarSign className="i" aria-hidden="true" />Valor em estoque</p><p className="kpi-v">{carregando || erro ? "—" : brl(kpis.valor)}</p></div>
+        <div className="card kpi"><p className="kpi-l"><AlertTriangle className="i" aria-hidden="true" />Vencem em até {ALERTA_DIAS} dias</p><p className="kpi-v">{carregando || erro ? "—" : kpis.vencendo}</p></div>
       </div>
 
       <div className="list-bar">
@@ -233,7 +224,7 @@ export default function Estoque() {
               </div>
             );
           })}
-          {lista.length === 0 && <p className="empty">{produtos.length ? "Nenhum produto neste filtro." : "Nenhum produto cadastrado ainda."}</p>}
+          {lista.length === 0 && <p className="empty">{carregando ? "Carregando..." : erro ? "Não foi possível carregar o estoque." : produtos.length ? "Nenhum produto neste filtro." : "Nenhum produto cadastrado ainda."}</p>}
         </div>
       </div>
     </PageShell>

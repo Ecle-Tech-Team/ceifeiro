@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 import { toast, ToastContainer } from "react-toastify";
 import { Calendar, Hash, Lock, MessageSquare, Package, Pencil, Plus, Tag, Trash2, Truck } from "lucide-react";
 
@@ -9,6 +9,9 @@ import { ConfirmDialog, EditRow, Modal, ViewRow } from "@/app/components/ui/Moda
 import { apiMessage, PageShell, SearchBox, SortMenu } from "@/app/components/ui/PageParts";
 import { brDate } from "@/app/utils/date";
 import api from "../../api/api";
+import { ajuste, mudar, noToque, useLista } from "@/app/api/dados";
+import { rotas } from "@/app/api/rotas";
+import { useSessao } from "@/app/utils/sessao";
 
 import "react-toastify/dist/ReactToastify.css";
 
@@ -25,34 +28,19 @@ const hoje = () => { const d = new Date(); return `${d.getFullYear()}-${String(d
 const situacao = (p: Pedido) => p.status_pedido || "Em Andamento";
 
 export default function Pedidos() {
-  const [pedidos, setPedidos] = useState<Pedido[]>([]);
+  const sessao = useSessao();
+  const url = rotas.pedidos(sessao);
+  const { lista: pedidos, carregando } = useLista<Pedido>(url);
+  const podeResponder = podeResponderPedidos(sessao?.cargo ?? null, sessao?.id_matriz ?? null);
   const [busca, setBusca] = useState("");
   const [ordem, setOrdem] = useState<Sort>("recent");
   const [filtro, setFiltro] = useState<Situacao>("todos");
-  const [podeResponder, setPodeResponder] = useState(false);
-  const [versao, setVersao] = useState(0);
 
   const [modal, setModal] = useState<"det" | "form" | null>(null);
   const [sel, setSel] = useState<Pedido | null>(null);
   const [form, setForm] = useState<Form>({ nome: "", cat: "", qtd: "1", data: hoje() });
   const [salvando, setSalvando] = useState(false);
   const [paraExcluir, setParaExcluir] = useState<Pedido | null>(null);
-
-  const carregar = useCallback(async () => {
-    const igreja = sessionStorage.getItem("id_igreja");
-    if (!igreja) return;
-    try {
-      const { data } = await api.get(`/pedido/${igreja}`);
-      setPedidos(Array.isArray(data) ? data : []);
-    } catch {
-      setPedidos([]);
-    }
-  }, []);
-
-  useEffect(() => {
-    setPodeResponder(podeResponderPedidos(sessionStorage.getItem("cargo"), sessionStorage.getItem("id_matriz")));
-    void carregar();
-  }, [carregar]);
 
   const contagem = useMemo(() => {
     const c: Record<Situacao, number> = { todos: pedidos.length, "Em Andamento": 0, Entregue: 0, Recusado: 0 };
@@ -90,14 +78,12 @@ export default function Pedidos() {
     try {
       if (sel) {
         await api.put(`/pedido/${sel.id_pedido}/${sel.id_igreja}`, dados);
-        await carregar();
+        mudar<Pedido[]>(url, (l) => l.map((x) => (x.id_pedido === sel.id_pedido ? { ...x, ...dados } : x)));
         setSel({ ...sel, ...dados });
         setModal("det");
         toast.success("Pedido atualizado!", toastConfig);
       } else {
         await api.post("/pedido", dados);
-        await carregar();
-        setVersao((v) => v + 1);
         fechar();
         toast.success("Pedido enviado!", toastConfig);
       }
@@ -108,19 +94,20 @@ export default function Pedidos() {
     }
   }
 
-  async function excluir() {
+  // Some das duas listas na hora; se o servidor recusar, volta com o motivo.
+  function excluir() {
     if (!paraExcluir) return;
-    try {
-      await api.delete(`/pedido/${paraExcluir.id_pedido}`);
-      await carregar();
-      setVersao((v) => v + 1);
-      fechar();
-      toast.success("Pedido removido.", toastConfig);
-    } catch (error) {
-      toast.error(apiMessage(error, "Erro ao remover pedido."), toastConfig);
-    } finally {
-      setParaExcluir(null);
-    }
+    const id = paraExcluir.id_pedido;
+    const tirar = (l: Pedido[]) => l.filter((x) => x.id_pedido !== id);
+    noToque({
+      exclusao: true,
+      enviar: () => api.delete(`/pedido/${id}`),
+      ajustes: [ajuste(url, tirar), ajuste(rotas.pedidosRecebidos, tirar)],
+      ok: () => toast.success("Pedido removido.", toastConfig),
+      falhou: (e) => toast.error(apiMessage(e, "Erro ao remover pedido."), toastConfig),
+    });
+    setParaExcluir(null);
+    fechar();
   }
 
   const categorias = form.cat && !CATEGORIAS.includes(form.cat) ? [form.cat, ...CATEGORIAS] : CATEGORIAS;
@@ -188,7 +175,7 @@ export default function Pedidos() {
         </>
       )}
     >
-      {podeResponder && <PedidosResponder key={versao} onRespondido={carregar} />}
+      {podeResponder && <PedidosResponder />}
 
       <h2 className="sec-t" style={{ marginTop: podeResponder ? 12 : 0 }}>Meus pedidos</h2>
       <div className="toolbar">
@@ -219,7 +206,7 @@ export default function Pedidos() {
               <span className="c-val" data-label="Situação"><span className={situacaoTag(p.status_pedido)}>{situacao(p)}</span></span>
             </div>
           ))}
-          {lista.length === 0 && <p className="empty">{pedidos.length ? "Nenhum pedido neste filtro." : "Nenhum pedido feito ainda."}</p>}
+          {lista.length === 0 && <p className="empty">{carregando ? "Carregando..." : pedidos.length ? "Nenhum pedido neste filtro." : "Nenhum pedido feito ainda."}</p>}
         </div>
       </div>
     </PageShell>

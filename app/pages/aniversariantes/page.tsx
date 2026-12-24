@@ -4,7 +4,9 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Cake, ChevronLeft, ChevronRight, MessageCircle } from "lucide-react";
 
 import { PageShell } from "@/app/components/ui/PageParts";
-import { buscarAniversariantes, cartoes, MESES, pessoas, type Aniversariante, type Cartao } from "@/app/components/aniversariantes/aniversario";
+import { cartoes, MESES, pessoas, type Aniversariante, type Cartao } from "@/app/components/aniversariantes/aniversario";
+import { adiantar, useLista } from "@/app/api/dados";
+import { rotas } from "@/app/api/rotas";
 
 // Botão de parabenizar: abre o WhatsApp com a mensagem pronta; sem celular, fica desativado.
 function Parabenizar({ c, destaque = false }: { c: Cartao; destaque?: boolean }) {
@@ -39,17 +41,10 @@ function Linha({ c }: { c: Cartao }) {
 
 export default function AniversariantesPage() {
   const [ref, setRef] = useState(() => { const h = new Date(); return { ano: h.getFullYear(), mes: h.getMonth() }; });
-  const [lista, setLista] = useState<Aniversariante[] | null>(null);
-  const [erro, setErro] = useState(false);
+  const { lista, erro, carregando } = useLista<Aniversariante>(rotas.aniversariantes(ref.mes));
 
-  useEffect(() => {
-    let vivo = true;
-    setLista(null); setErro(false);
-    buscarAniversariantes(ref.mes)
-      .then((dados) => { if (vivo) setLista(dados); })
-      .catch(() => { if (vivo) setErro(true); });
-    return () => { vivo = false; };
-  }, [ref.mes]);
+  // Os meses vizinhos vêm antes do toque nas setas.
+  useEffect(() => { if (!carregando) void adiantar([rotas.aniversariantes((ref.mes + 1) % 12), rotas.aniversariantes((ref.mes + 11) % 12)]); }, [ref.mes, carregando]);
 
   const mover = (passo: number) => setRef(({ ano, mes }) => {
     const n = mes + passo;
@@ -58,7 +53,7 @@ export default function AniversariantesPage() {
 
   const hoje = new Date();
   const atual = ref.ano === hoje.getFullYear() && ref.mes === hoje.getMonth();
-  const todos = useMemo(() => cartoes(lista ?? [], ref.ano, ref.mes), [lista, ref.ano, ref.mes]);
+  const todos = useMemo(() => cartoes(lista, ref.ano, ref.mes), [lista, ref.ano, ref.mes]);
   const deHoje = atual ? todos.filter((c) => c.quando === "hoje") : [];
   const proximos = atual ? todos.filter((c) => c.quando === "prox") : todos;
   const passaram = atual ? todos.filter((c) => c.quando === "pass") : [];
@@ -80,7 +75,7 @@ export default function AniversariantesPage() {
 
       {erro ? (
         <div className="card empty" role="alert"><p>Não foi possível carregar os aniversariantes. Tente de novo em instantes.</p></div>
-      ) : lista === null ? (
+      ) : carregando ? (
         <p className="list-n">Carregando…</p>
       ) : todos.length === 0 ? (
         <div className="card empty">

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { toast, ToastContainer } from "react-toastify";
 import { ArrowDownLeft, ChevronLeft, ChevronRight, Clock, Download, Hash, Info, Lock, MessageCircle, Phone, Send, Users } from "lucide-react";
@@ -13,6 +13,9 @@ import { apiMessage, initials, PageShell } from "@/app/components/ui/PageParts";
 import { brl, cents } from "@/app/utils/money";
 import { displayPhone } from "@/app/utils/phone";
 import api from "@/app/api/api";
+import { mudar, useDados } from "@/app/api/dados";
+import { statusDe } from "@/app/api/fila";
+import { rotas } from "@/app/api/rotas";
 
 import "react-toastify/dist/ReactToastify.css";
 
@@ -56,9 +59,9 @@ function textoWhatsapp(d: DadosInformes, c: Contribuinte) {
 
 export default function InformeAnual() {
   const [ano, setAno] = useState(ANO_ATUAL - 1);
-  const [dados, setDados] = useState<DadosInformes | null>(null);
-  const [erro, setErro] = useState("");
-  const [semAcesso, setSemAcesso] = useState(false);
+  const { dados, erro: falha } = useDados<DadosInformes>(rotas.informes(ano));
+  const semAcesso = statusDe(falha) === 403;
+  const erro = falha && !dados ? apiMessage(falha, "Não foi possível carregar os informes.") : "";
   const [filtro, setFiltro] = useState<Filtro>("todos");
   const [sel, setSel] = useState<number | null>(null);
   // Envio para todos: primeiro confirma (fila null); depois abre um WhatsApp por vez.
@@ -67,19 +70,6 @@ export default function InformeAnual() {
   const [imprimir, setImprimir] = useState<Contribuinte[]>([]);
 
   const parcial = ano >= ANO_ATUAL;
-
-  const carregar = useCallback(async (a: number) => {
-    setDados(null); setErro("");
-    try {
-      const { data } = await api.get<DadosInformes>(`/financas/informes/${a}`);
-      setDados(data);
-    } catch (e) {
-      if ((e as { response?: { status?: number } })?.response?.status === 403) setSemAcesso(true);
-      else setErro(apiMessage(e, "Não foi possível carregar os informes."));
-    }
-  }, []);
-
-  useEffect(() => { void carregar(ano); }, [ano, carregar]);
 
   const todos = useMemo(() => dados?.contribuintes ?? [], [dados]);
   const lista = todos.filter((c) => filtro === "todos" || (filtro === "env" ? enviado(c) : !enviado(c)));
@@ -94,7 +84,7 @@ export default function InformeAnual() {
     if (!dados) return;
     window.open(`https://wa.me/${whatsapp(c.celular)}?text=${encodeURIComponent(textoWhatsapp(dados, c))}`, "_blank", "noopener,noreferrer");
     api.post<{ enviado_em: string; total_enviado: string }>(`/financas/informes/${dados.ano}/${c.id_membro}/envio`)
-      .then(({ data }) => setDados((d) => d && { ...d, contribuintes: d.contribuintes.map((x) => (x.id_membro === c.id_membro ? { ...x, ...data } : x)) }))
+      .then(({ data }) => mudar<DadosInformes>(rotas.informes(dados.ano), (d) => ({ ...d, contribuintes: d.contribuintes.map((x) => (x.id_membro === c.id_membro ? { ...x, ...data } : x)) })))
       .catch((e) => toast.error(apiMessage(e, "Não foi possível registrar o envio."), toastConfig));
   }
 

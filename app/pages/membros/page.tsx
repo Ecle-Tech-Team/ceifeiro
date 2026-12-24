@@ -7,12 +7,14 @@ import { Cake, Calendar, Download, Hash, IdCard, Pencil, Phone, Plus, ShieldChec
 import { ConfirmDialog, EditRow, Modal, ViewRow } from "@/app/components/ui/Modal";
 import ImportarMembros from "@/app/components/importacao/ImportarMembros";
 import CarteirinhaModal from "@/app/components/carteirinha/Carteirinha";
-import { apiMessage, initials, PageShell, Pager, SearchBox, SortMenu } from "@/app/components/ui/PageParts";
+import { apiMessage, Carregando, initials, PageShell, useAvisoDeFalha, Pager, SearchBox, SortMenu } from "@/app/components/ui/PageParts";
 import { birthday, brDate } from "@/app/utils/date";
 import { displayPhone, formatPhone, isValidPhone } from "@/app/utils/phone";
-import { isMatriz } from "@/app/utils/auth";
 import { baixarDadosMembro, CampoResponsavel, CamposConsentimento, hojeIso, menorDeIdade, textoConsentimento, type Forma } from "@/app/components/lgpd/consentimento";
 import api from "../../api/api";
+import { ajuste, atualizar, mudar, noToque, useLista } from "@/app/api/dados";
+import { rotas } from "@/app/api/rotas";
+import { ehDaMatriz, ehPastor, useSessao } from "@/app/utils/sessao";
 
 import "react-toastify/dist/ReactToastify.css";
 
@@ -41,42 +43,26 @@ const toastConfig = { position: "top-center" as const, autoClose: 1800, theme: "
 const COLS = "minmax(0, 2.2fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr)";
 
 export default function Membros() {
-  const [membros, setMembros] = useState<Membro[]>([]);
-  const [departamentos, setDepartamentos] = useState<Departamento[]>([]);
+  const sessao = useSessao();
+  const url = rotas.membros(sessao);
+  const { lista: membros, erro, carregando } = useLista<Membro>(url);
+  const { lista: departamentos } = useLista<Departamento>(rotas.nomesDepartamentos);
+  useAvisoDeFalha(erro, "Erro ao carregar membros.", toastConfig);
+  const matriz = ehDaMatriz(sessao);
+  const pastor = ehPastor(sessao);
   const [busca, setBusca] = useState("");
   const [ordem, setOrdem] = useState<Sort>("recent");
   const [pagina, setPagina] = useState(1);
-  const [matriz, setMatriz] = useState(false);
 
   const [modal, setModal] = useState<"det" | "form" | "cart" | null>(null);
   const [sel, setSel] = useState<Membro | null>(null);
   const [form, setForm] = useState<Form>(vazio);
-  const [pastor, setPastor] = useState(false);
   const [exportando, setExportando] = useState(false);
   const [salvando, setSalvando] = useState(false);
   const [paraExcluir, setParaExcluir] = useState<Membro | null>(null);
   const [importando, setImportando] = useState(false);
 
   const nomeDep = useCallback((id: number | null) => departamentos.find((d) => d.id_departamento === id)?.nome || "", [departamentos]);
-
-  const carregar = useCallback(async () => {
-    const igreja = sessionStorage.getItem("id_igreja");
-    if (!igreja) return;
-    try {
-      const { data } = await api.get(`/membro/igreja/${igreja}`);
-      setMembros(Array.isArray(data) ? data : []);
-    } catch (error) {
-      setMembros([]);
-      if ((error as { response?: { status?: number } })?.response?.status !== 404) toast.error("Erro ao carregar membros.", toastConfig);
-    }
-  }, []);
-
-  useEffect(() => {
-    setMatriz(isMatriz());
-    setPastor(["Pastor", "Pastor Matriz"].includes(sessionStorage.getItem("cargo") ?? ""));
-    void carregar();
-    api.get("/departamento").then(({ data }) => setDepartamentos(Array.isArray(data) ? data : [])).catch(() => setDepartamentos([]));
-  }, [carregar]);
 
   const lista = useMemo(() => {
     const termo = busca.trim().toLowerCase();
@@ -123,13 +109,13 @@ export default function Membros() {
     try {
       if (sel) {
         await api.put(`/membro/${sel.id_membro}/${sel.id_igreja}`, dados);
-        await carregar();
-        setSel({ ...sel, ...dados, numero: dados.numero.replace(/\D/g, "") || null });
+        const novo = { ...sel, ...dados, numero: dados.numero.replace(/\D/g, "") || null };
+        mudar<Membro[]>(url, (l) => l.map((m) => (m.id_membro === sel.id_membro ? { ...m, ...novo } : m)));
+        setSel(novo);
         setModal("det");
         toast.success("Membro atualizado com sucesso!", toastConfig);
       } else {
         await api.post("/membro", dados);
-        await carregar();
         fechar();
         toast.success("Membro cadastrado com sucesso!", toastConfig);
       }
@@ -154,18 +140,19 @@ export default function Membros() {
     }
   }
 
-  async function excluir() {
+  // Some da lista na hora; se o servidor recusar, volta com o motivo.
+  function excluir() {
     if (!paraExcluir) return;
-    try {
-      await api.delete(`/membro/${paraExcluir.id_membro}`);
-      await carregar();
-      fechar();
-      toast.success("Membro removido com sucesso!", toastConfig);
-    } catch (error) {
-      toast.error(apiMessage(error, "Erro ao remover membro."), toastConfig);
-    } finally {
-      setParaExcluir(null);
-    }
+    const id = paraExcluir.id_membro;
+    noToque({
+      exclusao: true,
+      enviar: () => api.delete(`/membro/${id}`),
+      ajustes: [ajuste<Membro[]>(url, (l) => l.filter((x) => x.id_membro !== id))],
+      ok: () => toast.success("Membro removido com sucesso!", toastConfig),
+      falhou: (e) => toast.error(apiMessage(e, "Erro ao remover membro."), toastConfig),
+    });
+    setParaExcluir(null);
+    fechar();
   }
 
   const titleLinks = [{ label: "Ceifeiros", href: "/pages/ceifeiros" }, { label: "Departamentos", href: "/pages/departamentos" }, ...(matriz ? [{ label: "Igrejas", href: "/pages/igrejas" }] : []), { label: "Aniversariantes do mês", href: "/pages/aniversariantes" }];
@@ -251,7 +238,7 @@ export default function Membros() {
             message={<>“{paraExcluir?.nome}” será removido da lista de membros. As contribuições continuam no financeiro, sem o nome; descrições digitadas à mão não mudam. Essa ação não pode ser desfeita.</>}
           />
           <CarteirinhaModal id_membro={modal === "cart" && sel ? sel.id_membro : null} nome={sel?.nome ?? ""} onVoltar={() => setModal("det")} onClose={fechar} />
-          <ImportarMembros open={importando} onClose={() => setImportando(false)} onImportado={() => void carregar()} />
+          <ImportarMembros open={importando} onClose={() => setImportando(false)} onImportado={() => void atualizar(url)} />
           <ToastContainer />
         </>
       )}
@@ -263,7 +250,7 @@ export default function Membros() {
         <button type="button" className="btn-add" onClick={novo}><Plus className="i s20" aria-hidden="true" />Novo Membro</button>
       </div>
 
-      {lista.length === 0 ? (
+      {carregando ? <Carregando /> : lista.length === 0 ? (
         <div className="card empty">
           <div style={{ display: "grid", placeItems: "center", width: 64, height: 64, margin: "0 auto 12px", borderRadius: 999, background: "#EAF2EE", color: "#2D6A4F" }}><UserPlus className="i s32" aria-hidden="true" /></div>
           <h3 className="t1" style={{ fontSize: 20, color: "#1f2937" }}>Nenhum membro encontrado</h3>
