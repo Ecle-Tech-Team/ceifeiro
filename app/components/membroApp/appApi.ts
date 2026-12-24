@@ -1,6 +1,6 @@
 import axios from 'axios';
 
-// Cliente da API do app do membro (/app). Sessão própria (cookie od_app): um 401 aqui manda
+// Cliente da API do app do membro (/app). Sessão própria (cookie ceifeiro_app): um 401 aqui manda
 // para a tela de entrar do app, nunca para o login do Ceifeiro.
 export const appApi = axios.create({
   baseURL: `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3333'}/app`,

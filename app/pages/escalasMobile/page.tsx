@@ -16,7 +16,7 @@ import { rotas } from "@/app/api/rotas";
 
 import "react-toastify/dist/ReactToastify.css";
 
-// Minhas escalas: o obreiro confirma ou pede troca (canvas: Minhas escalas).
+// Minhas escalas: o ceifeiro confirma ou pede troca (canvas: Minhas escalas).
 // O usuário é ligado ao membro pelo código de membro, na mesma igreja.
 
 type Status = "pend" | "ok" | "troca";
@@ -27,7 +27,7 @@ type Dados = { vinculado: boolean; cod_membro: string | null; itens: Item[]; vis
 
 const ST: Record<Status, [string, string]> = { ok: ["Confirmado", "tag tag-ok"], pend: ["Aguardando você", "tag tag-and"], troca: ["Troca pedida", "tag tag-rec"] };
 const VST: Record<Presenca, [string, string]> = { vai: ["Você vai", "tag tag-ok"], nao: ["Você não vai", "tag tag-off"], sem: ["", "tag tag-and"] };
-// Situação da visita entre as igrejas, para o obreiro saber se a data ainda pode mudar.
+// Situação da visita entre as igrejas, para o ceifeiro saber se a data ainda pode mudar.
 const SIT: Record<Visita["situacao"], string> = { aguarda: "Esperando a congregação confirmar a data", ok: "Data confirmada pela congregação", sugerida: "A congregação sugeriu outra data: pode mudar" };
 const TRANSP = { carro: "Carro próprio", van: "Van da igreja", onibus: "Ônibus fretado" };
 const toastConfig = { position: "top-center" as const, autoClose: 1800, theme: "colored" as const };

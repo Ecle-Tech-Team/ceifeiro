@@ -1,4 +1,4 @@
-/* Ceifeiro — sistema visual (gerado a partir do design "od.css" + "auth.css").
+/* Ceifeiro — sistema visual (gerado a partir do design "ceifeiro.css" + "auth.css").
    Classes curtas usadas nas telas redesenhadas; as telas antigas seguem com Tailwind. */
 :root{--marca:#2D6A4F;--marca-600:#22503C;--marca-50:#EAF2EE;--fundo:#FBF7EE;--cinza:#D9D9D9;--verde:#30CD36;--amarelo:#FFCF52;--vermelho:#FF5252;--txt:#1f2937;--txt2:#334155;--muted:#64748b;--line:#e2e8f0}
 *,*::before,*::after{box-sizing:border-box}

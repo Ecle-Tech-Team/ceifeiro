@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from 'next'
 import { Nunito, Poppins } from 'next/font/google'
 import Navegacao from './components/navegacao/Navegacao'
 import './globals.css'
-import './styles/od.css'
+import './styles/ceifeiro.css'
 import './styles/marca.css'
 
 // Otimização de fontes com display: swap para melhor performance
@@ -28,7 +28,7 @@ const nunito = Nunito({
   preload: true,
 })
 
-// Família completa usada pelo sistema visual novo (styles/od.css).
+// Família completa usada pelo sistema visual novo (styles/ceifeiro.css).
 const poppins = Poppins({
   weight: ["600", "700", "800"],
   subsets: ["latin"],

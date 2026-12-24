@@ -20,7 +20,7 @@ import { useMembros } from "@/app/components/shared/useMembros";
 import "react-toastify/dist/ReactToastify.css";
 
 // Escalas dos cultos: quem serve em cada função (canvas: Escalas, aba Cultos).
-// Os obreiros confirmam ou pedem troca pelo app; aqui o pastor monta, troca e lembra quem falta.
+// Os ceifeiros confirmam ou pedem troca pelo app; aqui o pastor monta, troca e lembra quem falta.
 
 type Status = "pend" | "ok" | "troca";
 type Item = { id_item: number; funcao: string; id_membro: number; nome: string; celular: string | null; status: Status; motivo: string | null };
@@ -174,7 +174,7 @@ export default function Escalas() {
   if (semAcesso) {
     return (
       <PageShell crumbs={crumbs} title="Escalas">
-        <div className="card empty"><Lock className="i s32" style={{ margin: "0 auto 12px", color: "#2D6A4F" }} aria-hidden="true" /><h3 className="t1" style={{ fontSize: 20, color: "#1f2937" }}>Acesso restrito</h3><p style={{ marginTop: 6 }}>Somente pastores montam as escalas. Os obreiros veem as deles no app.</p></div>
+        <div className="card empty"><Lock className="i s32" style={{ margin: "0 auto 12px", color: "#2D6A4F" }} aria-hidden="true" /><h3 className="t1" style={{ fontSize: 20, color: "#1f2937" }}>Acesso restrito</h3><p style={{ marginTop: 6 }}>Somente pastores montam as escalas. Os ceifeiros veem as deles no app.</p></div>
       </PageShell>
     );
   }
@@ -186,7 +186,7 @@ export default function Escalas() {
     <PageShell
       crumbs={crumbs}
       title="Escalas"
-      subtitle="Quem serve em cada culto. Os obreiros confirmam ou pedem troca pelo app."
+      subtitle="Quem serve em cada culto. Os ceifeiros confirmam ou pedem troca pelo app."
       titleAside={<button type="button" className="btn-add" disabled={!escalas} onClick={() => { setForm(novoForm(hoje)); setNova(true); }}><Plus className="i s20" aria-hidden="true" />Nova escala</button>}
       after={(
         <>

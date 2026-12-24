@@ -11,7 +11,7 @@ import api from "@/app/api/api";
 import { useLista } from "@/app/api/dados";
 import { rotas } from "@/app/api/rotas";
 
-// Cadastro de visitante: o mesmo no app do obreiro (celular) e no acompanhamento (computador).
+// Cadastro de visitante: o mesmo no app do ceifeiro (celular) e no acompanhamento (computador).
 type Membro = { id_membro: number; nome: string };
 type Igreja = { id_igreja: number; nome: string };
 

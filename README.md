@@ -58,11 +58,11 @@ As telas respondem no toque: reabrem com o que já tinham e se atualizam por tr�
 
 ## Rodar localmente
 
-O jeito mais simples sobe site, API e banco com dados de teste, usando o Docker. Clone os dois lado a lado, **com estes nomes de pasta**:
+O jeito mais simples sobe site, API e banco com dados de teste, usando o Docker. Clone os dois lado a lado, na mesma pasta:
 
 ```bash
-git clone https://github.com/Ecle-Tech-Team/ceifeiro.git Obreiro-Digital
-git clone https://github.com/Ecle-Tech-Team/ceifeiro-api.git obreiro-digital-api
+git clone https://github.com/Ecle-Tech-Team/ceifeiro.git
+git clone https://github.com/Ecle-Tech-Team/ceifeiro-api.git
 ```
 
 Depois siga o [passo a passo na API](https://github.com/Ecle-Tech-Team/ceifeiro-api/blob/master/docs/LOCAL.md), que também traz os usuários de teste.
@@ -104,5 +104,3 @@ app/
 ```
 
 Cores, logo e regras de uso estão em [`MARCA.md`](MARCA.md).
-
-> O sistema se chamava **Obreiro Digital**; o nome antigo ainda aparece em pastas e configurações do Docker.

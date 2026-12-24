@@ -55,16 +55,16 @@ export function AddButton({ className = "", type = "button", children, ...props 
 }
 
 export function DataTable({ className = "", ...props }: TableProps) {
-  return <table className={`od-data-table w-full ${className}`} {...props} />;
+  return <table className={`cei-data-table w-full ${className}`} {...props} />;
 }
 
 export function ModalSurface({ className = "", ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={`od-modal-surface ${className}`} {...props} />;
+  return <div className={`cei-modal-surface ${className}`} {...props} />;
 }
 
 export function ModalCloseButton({ onClick }: { onClick: () => void }) {
   return (
-    <button type="button" className="od-modal-close" onClick={onClick} aria-label="Fechar modal">
+    <button type="button" className="cei-modal-close" onClick={onClick} aria-label="Fechar modal">
       <X className="h-5 w-5" aria-hidden="true" />
     </button>
   );
@@ -76,8 +76,8 @@ export function AppModal({ className, overlayClassName, ...props }: ModalProps) 
   return (
     <Modal
       {...props}
-      className={`od-modal ${contentClass}`}
-      overlayClassName={`od-modal-overlay ${overlayClass}`}
+      className={`cei-modal ${contentClass}`}
+      overlayClassName={`cei-modal-overlay ${overlayClass}`}
     />
   );
 }
