@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next'
 import { Nunito, Poppins } from 'next/font/google'
+import Navegacao from './components/navegacao/Navegacao'
 import './globals.css'
 import './styles/od.css'
 import './styles/marca.css'
@@ -64,7 +65,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="pt-br">
-      <body className={`${poppinsBold.variable} ${poppinsSemiBold.variable} ${nunito.variable} ${poppins.variable}`}>{children}</body>
+      <body className={`${poppinsBold.variable} ${poppinsSemiBold.variable} ${nunito.variable} ${poppins.variable}`}>{children}<Navegacao /></body>
     </html>
   )
 }

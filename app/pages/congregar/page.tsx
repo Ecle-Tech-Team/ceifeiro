@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 import { toast, ToastContainer } from "react-toastify";
 import { ArrowRight, Building2, Bus, CalendarDays, CircleUserRound, Clock, Info, Lock, MessageCircle, Plus, TextQuote, UserPlus, Users, X } from "lucide-react";
 
@@ -12,6 +12,10 @@ import { apiMessage, PageShell } from "@/app/components/ui/PageParts";
 import { brDate } from "@/app/utils/date";
 import { displayPhone } from "@/app/utils/phone";
 import api from "@/app/api/api";
+import { ajuste, mudar, noToque, useDados } from "@/app/api/dados";
+import { statusDe } from "@/app/api/fila";
+import { rotas } from "@/app/api/rotas";
+import { useMembros } from "@/app/components/shared/useMembros";
 
 import "react-toastify/dist/ReactToastify.css";
 
@@ -27,7 +31,6 @@ type Visita = {
   mensagem: string | null; mensagem_de: "origem" | "destino" | null; endereco: string; vao: number; nao: number; sem: number; participantes?: Part[];
 };
 type Painel = { igreja: string; rede: { id_igreja: number; nome: string }[]; departamentos: { id_departamento: number; nome: string }[]; visitas: Visita[] };
-type Membro = { id_membro: number; nome: string };
 type Nova = { id_departamento: string; id_destino: string; data: string; hora: string; ocasiao: string; id_lider: string; transporte: Transp; saida: string; pedir: boolean; perguntar: boolean };
 type Filtro = "todas" | "vai" | "vem";
 
@@ -47,16 +50,19 @@ function situacao(v: Visita): [string, string] {
   return ({ aguarda: ["Aguardando sua resposta", "tag tag-and"], ok: ["Você aceitou", "tag tag-ok"], sugerida: ["Você sugeriu outra data", "tag tag-off"], cancelada: ["Cancelada pela igreja", "tag tag-off"] } as const)[v.status] as [string, string];
 }
 
+// Situação da visita depois de cada resposta (os outros campos vêm na releitura).
+const DEPOIS: Record<string, St> = { aceitar: "ok", "aceitar-sugestao": "ok", sugerir: "sugerida", remarcar: "aguarda", cancelar: "cancelada" };
+
 const novaVazia = (): Nova => ({ id_departamento: "", id_destino: "", data: "", hora: "19:00", ocasiao: "", id_lider: "", transporte: "van", saida: "", pedir: true, perguntar: true });
 
 const lembrete = (v: Visita, p: Part) =>
   `Olá, ${primeiroNome(p.nome)}! Lembrete da visita do departamento ${v.dep_nome} à ${v.outra}: ${semana(v.data).toLowerCase()}, ${ddmm(v.data)}, às ${horaCurta(v.hora)} (${v.ocasiao}). Transporte: ${TRANSP[v.transporte]}${v.saida ? `, ${v.saida}` : ""}. Pode confirmar se você vai? Deus abençoe!`;
 
 export default function Congregar() {
-  const [painel, setPainel] = useState<Painel | null>(null);
-  const [erro, setErro] = useState("");
-  const [semAcesso, setSemAcesso] = useState(false);
-  const [membros, setMembros] = useState<Membro[]>([]);
+  const { dados: painel, erro: falha } = useDados<Painel>(rotas.visitas);
+  const semAcesso = statusDe(falha) === 403;
+  const erro = falha && !painel ? apiMessage(falha, "Não foi possível carregar as visitas.") : "";
+  const { membros } = useMembros();
   const [filtro, setFiltro] = useState<Filtro>("todas");
   const [sel, setSel] = useState<number | null>(null);
   const [nova, setNova] = useState<Nova | null>(null);
@@ -66,27 +72,6 @@ export default function Congregar() {
   const [ocupado, setOcupado] = useState(false);
   const [novaPessoa, setNovaPessoa] = useState("");
   const hoje = hojeIso();
-
-  const carregar = useCallback(async () => {
-    setErro("");
-    try {
-      const { data: d } = await api.get<Painel>("/visita");
-      setPainel(d);
-    } catch (e) {
-      if ((e as { response?: { status?: number } })?.response?.status === 403) setSemAcesso(true);
-      else setErro(apiMessage(e, "Não foi possível carregar as visitas."));
-    }
-  }, []);
-
-  useEffect(() => {
-    void carregar();
-    const igreja = sessionStorage.getItem("id_igreja");
-    if (igreja) {
-      api.get(`/membro/igreja/${igreja}`)
-        .then(({ data: d }) => setMembros((Array.isArray(d) ? d : []).map((m: Membro) => ({ id_membro: m.id_membro, nome: m.nome })).sort((a: Membro, b: Membro) => a.nome.localeCompare(b.nome, "pt-BR"))))
-        .catch(() => setMembros([]));
-    }
-  }, [carregar]);
 
   const visitas = useMemo(() => painel?.visitas ?? [], [painel]);
   const pedidos = visitas.filter(pedido);
@@ -104,16 +89,16 @@ export default function Congregar() {
     setOcupado(true);
     try { await fn(); } catch (e) { toast.error(apiMessage(e, erroMsg), toastConfig); } finally { setOcupado(false); }
   }
-  const mudar = (v: Visita, qual: string, corpo: object | undefined, msg: string) => acao(async () => {
+  const responder = (v: Visita, qual: string, corpo: object | undefined, msg: string) => acao(async () => {
     await api.put(`/visita/${v.id_visita}/${qual}`, corpo ?? {});
-    await carregar();
+    mudar<Painel>(rotas.visitas, (d) => ({ ...d, visitas: d.visitas.map((x) => (x.id_visita === v.id_visita ? { ...x, status: DEPOIS[qual] } : x)) }));
     toast.success(msg, toastConfig);
   }, "Não foi possível atualizar a visita.");
 
-  const aceitar = (v: Visita) => mudar(v, "aceitar", undefined, `Visita aceita. ${v.outra} vê a confirmação no sistema.`).then(() => setSel(null));
-  const aceitarSugestao = (v: Visita) => mudar(v, "aceitar-sugestao", undefined, `Nova data confirmada: ${v.sug_data ? ddmm(v.sug_data) : ""}`).then(() => setSel(null));
-  const confirmarCancelar = () => vd && mudar(vd, "cancelar", undefined, `Visita cancelada. ${vd.outra} vê o cancelamento no sistema.`).then(() => { setCancelar(false); setSel(null); });
-  const enviarData = () => data && vData && mudar(vData, data.modo, { data: data.data, hora: data.hora, mensagem: data.mensagem },
+  const aceitar = (v: Visita) => responder(v, "aceitar", undefined, `Visita aceita. ${v.outra} vê a confirmação no sistema.`).then(() => setSel(null));
+  const aceitarSugestao = (v: Visita) => responder(v, "aceitar-sugestao", undefined, `Nova data confirmada: ${v.sug_data ? ddmm(v.sug_data) : ""}`).then(() => setSel(null));
+  const confirmarCancelar = () => vd && responder(vd, "cancelar", undefined, `Visita cancelada. ${vd.outra} vê o cancelamento no sistema.`).then(() => { setCancelar(false); setSel(null); });
+  const enviarData = () => data && vData && responder(vData, data.modo, { data: data.data, hora: data.hora, mensagem: data.mensagem },
     data.modo === "sugerir" ? `Sugestão enviada à ${vData.outra}` : `Visita remarcada. ${vData.outra} precisa confirmar.`).then(() => { setData(null); setSel(null); });
 
   const agendar = () => nova && acao(async () => {
@@ -122,7 +107,6 @@ export default function Congregar() {
       id_lider: Number(nova.id_lider), transporte: nova.transporte, saida: nova.saida, pedir_confirmacao: nova.pedir, perguntar_app: nova.perguntar,
     });
     setNova(null);
-    await carregar();
     toast.success(nova.pedir ? "Visita agendada. O pastor da congregação vai confirmar." : "Visita agendada", toastConfig);
   }, "Não foi possível agendar a visita.");
 
@@ -146,21 +130,32 @@ export default function Congregar() {
   const resumoPart = (v: Visita) => [v.vao === 1 ? "1 vai" : `${v.vao} vão`, v.nao ? `${v.nao} não ${v.nao === 1 ? "vai" : "vão"}` : "", v.sem ? `${v.sem} sem resposta` : ""].filter(Boolean).join(" · ");
 
   // Presença marcada à mão pelo pastor (para quem não tem o app), pessoas postas na lista e tiradas dela.
-  const marcarPresenca = (v: Visita, p: Part, status: Part["status"]) => acao(async () => {
-    await api.put(`/visita/${v.id_visita}/participante/${p.id_part}`, { status });
-    await carregar();
-  }, "Não foi possível marcar a presença.");
+  const comPessoas = (v: Visita, fn: (l: Part[]) => Part[]) => ajuste<Painel>(rotas.visitas, (d) => ({
+    ...d,
+    visitas: d.visitas.map((x) => {
+      if (x.id_visita !== v.id_visita) return x;
+      const participantes = fn(x.participantes ?? []);
+      const n = (st: Part["status"]) => participantes.filter((p) => p.status === st).length;
+      return { ...x, participantes, vao: n("vai"), nao: n("nao"), sem: n("sem") };
+    }),
+  }));
+  const marcarPresenca = (v: Visita, p: Part, status: Part["status"]) => noToque({
+    enviar: () => api.put(`/visita/${v.id_visita}/participante/${p.id_part}`, { status }),
+    ajustes: [comPessoas(v, (l) => l.map((x) => (x.id_part === p.id_part ? { ...x, status, refazer: false } : x)))],
+    falhou: (e) => toast.error(apiMessage(e, "Não foi possível marcar a presença."), toastConfig),
+  });
   const porNaLista = (v: Visita) => acao(async () => {
     await api.post(`/visita/${v.id_visita}/participante`, { id_membro: Number(novaPessoa) });
     const nome = membros.find((m) => m.id_membro === Number(novaPessoa))?.nome ?? "A pessoa";
     setNovaPessoa("");
-    await carregar();
     toast.success(`${primeiroNome(nome)} entrou na lista de quem vai`, toastConfig);
   }, "Não foi possível pôr a pessoa na lista.");
-  const tirarDaLista = (v: Visita, p: Part) => acao(async () => {
-    await api.delete(`/visita/${v.id_visita}/participante/${p.id_part}`);
-    await carregar();
-  }, "Não foi possível tirar a pessoa da lista.");
+  const tirarDaLista = (v: Visita, p: Part) => noToque({
+    exclusao: true,
+    enviar: () => api.delete(`/visita/${v.id_visita}/participante/${p.id_part}`),
+    ajustes: [comPessoas(v, (l) => l.filter((x) => x.id_part !== p.id_part))],
+    falhou: (e) => toast.error(apiMessage(e, "Não foi possível tirar a pessoa da lista."), toastConfig),
+  });
   const subPart = (p: Part) => (p.lider ? "Líder da visita" : p.refazer ? "A data mudou: perguntado de novo" : p.adicionado ? "Posto na lista à mão" : "");
 
   return (
@@ -201,10 +196,10 @@ export default function Congregar() {
                               <div><p className="mb-n"><span className="mb-t" style={{ color: "#0f172a", fontWeight: 800 }}>{p.nome}</span></p>{subPart(p) && <p className="mb-c">{subPart(p)}</p>}</div>
                             </div>
                             <div className="part-a">
-                              <select className={`pres pres-${p.status}`} aria-label={`Presença de ${p.nome}`} value={p.status} disabled={ocupado} onChange={(e) => marcarPresenca(vd, p, e.target.value as Part["status"])}>
+                              <select className={`pres pres-${p.status}`} aria-label={`Presença de ${p.nome}`} value={p.status} onChange={(e) => marcarPresenca(vd, p, e.target.value as Part["status"])}>
                                 <option value="vai">Vai</option><option value="nao">Não vai</option><option value="sem">Sem resposta</option>
                               </select>
-                              {p.adicionado && !p.lider && <button type="button" className="mx-x" aria-label={`Tirar ${p.nome} da lista`} disabled={ocupado} onClick={() => tirarDaLista(vd, p)}><X className="i" aria-hidden="true" /></button>}
+                              {p.adicionado && !p.lider && <button type="button" className="mx-x" aria-label={`Tirar ${p.nome} da lista`} onClick={() => tirarDaLista(vd, p)}><X className="i" aria-hidden="true" /></button>}
                             </div>
                           </div>
                         ))}

@@ -1,6 +1,7 @@
 'use client'
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { toast, type ToastOptions } from 'react-toastify';
 import { ChevronDown, ChevronLeft, ChevronRight, Filter, Search } from 'lucide-react';
 import MenuLateral from '@/app/components/menuLateral/menuLateral';
 import AssinaturaAviso from '@/app/components/assinatura/AssinaturaAviso';
@@ -133,6 +134,14 @@ export function onCardClick(abrir: () => void) {
     if (window.getSelection()?.toString()) return;
     abrir();
   };
+}
+
+// Enquanto a lista não chega: sem isto a tela diria que não há nada cadastrado.
+export const Carregando = () => <p className="card empty" role="status">Carregando...</p>;
+
+// Avisa uma vez quando a tela não conseguiu carregar.
+export function useAvisoDeFalha(erro: unknown, mensagem: string, opcoes?: ToastOptions) {
+  useEffect(() => { if (erro) toast.error(mensagem, opcoes); }, [erro]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
 // Mensagem de erro da API, quando houver.

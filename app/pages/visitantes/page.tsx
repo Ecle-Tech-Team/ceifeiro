@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 import { toast, ToastContainer } from "react-toastify";
 import { AlertCircle, Cake, CalendarDays, Check, Hash, MessageCircle, Phone, Plus, RotateCcw, UserPlus, UserRound, Users } from "lucide-react";
 
@@ -12,6 +12,8 @@ import { apiMessage, PageShell, SearchBox } from "@/app/components/ui/PageParts"
 import { brDate } from "@/app/utils/date";
 import { displayPhone, formatPhone, isValidPhone } from "@/app/utils/phone";
 import api from "@/app/api/api";
+import { mudar, useDados } from "@/app/api/dados";
+import { rotas } from "@/app/api/rotas";
 
 import "react-toastify/dist/ReactToastify.css";
 
@@ -53,8 +55,8 @@ const responsavel = (v: Visitante) => [...v.contatos].reverse().find((c) => c.au
 type FormMembro = { cod: string; nome: string; tel: string; nasc: string; novo: "Sim" | "Não"; forma: Forma | ""; em: string; resp: string };
 
 export default function Visitantes() {
-  const [lista, setLista] = useState<Visitante[] | null>(null);
-  const [erro, setErro] = useState("");
+  const { dados: lista, erro: falha } = useDados<Visitante[]>(rotas.acompanhamento);
+  const erro = falha ? apiMessage(falha, "Não foi possível carregar os visitantes.") : "";
   const [busca, setBusca] = useState("");
   const [sel, setSel] = useState<number | null>(null);
   const [novo, setNovo] = useState(false);
@@ -62,18 +64,6 @@ export default function Visitantes() {
   const [salvando, setSalvando] = useState(false);
   const [membro, setMembro] = useState<FormMembro | null>(null);
   const hoje = hojeIso();
-
-  const carregar = useCallback(async () => {
-    setErro("");
-    try {
-      const { data } = await api.get<Visitante[]>("/visitante/acompanhamento");
-      setLista(Array.isArray(data) ? data : []);
-    } catch (e) {
-      setErro(apiMessage(e, "Não foi possível carregar os visitantes."));
-    }
-  }, []);
-
-  useEffect(() => { void carregar(); }, [carregar]);
 
   const todos = useMemo(() => lista ?? [], [lista]);
   const filtrados = todos.filter((v) => v.nome.toLowerCase().includes(busca.trim().toLowerCase()));
@@ -85,7 +75,7 @@ export default function Visitantes() {
   const nMembros = todos.filter((v) => v.etapa === "memb" && v.membro_em?.slice(0, 4) === hoje.slice(0, 4)).length;
 
   const fechar = () => { setSel(null); setContato(null); };
-  const trocar = (v: Visitante) => setLista((l) => l && l.map((x) => (x.id_visitante === v.id_visitante ? v : x)));
+  const trocar = (v: Visitante) => mudar<Visitante[]>(rotas.acompanhamento, (l) => l.map((x) => (x.id_visitante === v.id_visitante ? v : x)));
 
   async function salvarContato() {
     if (!atual || !contato) return;
@@ -120,7 +110,6 @@ export default function Visitantes() {
         consentimento_em: membro.em, consentimento_forma: membro.forma, responsavel: membro.resp.trim() || null, id_visitante: atual.id_visitante,
       });
       setMembro(null);
-      await carregar();
       toast.success(`${primeiroNome(membro.nome)} agora está em Membros`, toastConfig);
     } catch (e) {
       toast.error(apiMessage(e, "Não foi possível cadastrar o membro."), toastConfig);
@@ -139,7 +128,7 @@ export default function Visitantes() {
       subtitle="Acompanhe cada visitante da primeira visita até virar membro."
       after={(
         <>
-          <NovoVisitante open={novo} onClose={() => setNovo(false)} onSaved={carregar} />
+          <NovoVisitante open={novo} onClose={() => setNovo(false)} />
 
           <Modal open={!!atual && !membro} onClose={fechar} size="lg" title={atual?.nome ?? ""} subtitle={atual ? `${NOME_ETAPA[atual.etapa]} · visitou em ${ddmm(atual.data_visita)}` : ""}>
             {atual && (

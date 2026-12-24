@@ -9,8 +9,11 @@ import MenuLateral from "@/app/components/menuLateral/menuLateral";
 import AssinaturaAviso from "@/app/components/assinatura/AssinaturaAviso";
 import { ConfirmDialog, EditRow, Modal, ViewRow } from "@/app/components/ui/Modal";
 import { dateTile, untilLabel, whenLong, whenShort } from "@/app/utils/date";
-import { onCardClick } from "@/app/components/ui/PageParts";
+import { apiMessage, onCardClick, Carregando, useAvisoDeFalha } from "@/app/components/ui/PageParts";
 import api from "../../api/api";
+import { ajuste, mudar, noToque, useLista } from "@/app/api/dados";
+import { rotas } from "@/app/api/rotas";
+import { useSessao } from "@/app/utils/sessao";
 
 import "react-toastify/dist/ReactToastify.css";
 
@@ -55,11 +58,12 @@ function useClickOutside(ref: React.RefObject<HTMLElement | null>, onOutside: ()
 }
 
 export default function Eventos() {
-  const [cargo, setCargo] = useState<string | null>(null);
-  const [idIgreja, setIdIgreja] = useState<string | null>(null);
-  const [idMatriz, setIdMatriz] = useState<string | null>(null);
+  const sessao = useSessao();
+  const cargo = sessao?.cargo;
+  const url = rotas.eventos(sessao);
 
-  const [eventos, setEventos] = useState<Evento[]>([]);
+  const { lista: eventos, erro, carregando } = useLista<Evento>(url);
+  useAvisoDeFalha(erro, "Erro ao carregar eventos.", toastConfig);
   const [busca, setBusca] = useState("");
   const [ordem, setOrdem] = useState<Sort>("recent");
   const [menuTitulo, setMenuTitulo] = useState(false);
@@ -80,27 +84,6 @@ export default function Eventos() {
   const pastorMatriz = cargo === "Pastor Matriz";
   // Pastores editam e excluem; eventos da Matriz só pelo Pastor Matriz.
   const podeEditar = (e: Evento) => pastor && (!ehMatriz(e) || pastorMatriz);
-
-  useEffect(() => {
-    setCargo(sessionStorage.getItem("cargo"));
-    setIdIgreja(sessionStorage.getItem("id_igreja"));
-    setIdMatriz(sessionStorage.getItem("id_matriz"));
-  }, []);
-
-  const carregar = useCallback(async () => {
-    const igreja = sessionStorage.getItem("id_igreja");
-    if (!igreja) return setEventos([]);
-    try {
-      const response = await api.get(`/evento/matriz/${igreja}`);
-      setEventos(Array.isArray(response.data) ? response.data : []);
-    } catch (error) {
-      // 404 = nenhum evento cadastrado.
-      setEventos([]);
-      if ((error as { response?: { status?: number } })?.response?.status !== 404) toast.error("Erro ao carregar eventos.", toastConfig);
-    }
-  }, []);
-
-  useEffect(() => { void carregar(); }, [carregar]);
 
   const lista = useMemo(() => {
     const termo = busca.trim().toLowerCase();
@@ -132,14 +115,13 @@ export default function Eventos() {
     try {
       if (selecionado) {
         await api.put(`/evento/${selecionado.id_evento}`, dados);
-        await carregar();
+        mudar<Evento[]>(url, (l) => l.map((x) => (x.id_evento === selecionado.id_evento ? { ...x, ...dados } : x)));
         setSelecionado({ ...selecionado, ...dados });
         setModal("det");
         toast.success("Evento atualizado com sucesso!", toastConfig);
       } else {
         const global = form.tipo === "matriz" && pastorMatriz;
-        await api.post("/evento", { ...dados, is_global: global, id_matriz: global ? (idMatriz && idMatriz !== "null" ? idMatriz : idIgreja) : null });
-        await carregar();
+        await api.post("/evento", { ...dados, is_global: global, id_matriz: global ? (sessao?.id_matriz || sessao?.id_igreja) : null });
         fechar();
         toast.success("Evento cadastrado com sucesso!", toastConfig);
       }
@@ -151,19 +133,19 @@ export default function Eventos() {
     }
   }
 
-  async function excluir() {
+  // Some da lista na hora; se o servidor recusar, volta com o motivo.
+  function excluir() {
     if (!paraExcluir) return;
-    try {
-      await api.delete(`/evento/${paraExcluir.id_evento}`);
-      await carregar();
-      toast.success("Evento removido com sucesso!", toastConfig);
-      fechar();
-    } catch (error) {
-      console.error("Erro ao excluir evento:", error);
-      toast.error("Erro ao remover evento.", toastConfig);
-    } finally {
-      setParaExcluir(null);
-    }
+    const id = paraExcluir.id_evento;
+    noToque({
+      exclusao: true,
+      enviar: () => api.delete(`/evento/${id}`),
+      ajustes: [ajuste<Evento[]>(url, (l) => l.filter((x) => x.id_evento !== id))],
+      ok: () => toast.success("Evento removido com sucesso!", toastConfig),
+      falhou: (e) => toast.error(apiMessage(e, "Erro ao remover evento."), toastConfig),
+    });
+    setParaExcluir(null);
+    fechar();
   }
 
   const editando = !!selecionado;
@@ -211,7 +193,7 @@ export default function Eventos() {
               <button type="button" className="btn-add" onClick={novo}><Plus className="i s20" aria-hidden="true" />Novo Evento</button>
             </div>
 
-            {lista.length === 0 ? (
+            {carregando ? <Carregando /> : lista.length === 0 ? (
               <div className="card empty">
                 <h3 className="t1" style={{ fontSize: 20, color: "#1f2937" }}>Nenhum evento encontrado</h3>
                 <p style={{ marginTop: 6 }}>{busca ? "Tente ajustar sua busca" : "Adicione o primeiro evento da agenda"}</p>

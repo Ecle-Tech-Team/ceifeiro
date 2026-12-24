@@ -1,10 +1,11 @@
 'use client'
-import React, { useEffect, useState } from 'react';
+import React, { useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { AlertTriangle, Lock, Sparkles } from 'lucide-react';
 
-import api from '@/app/api/api';
+import { atualizar, useDados } from '@/app/api/dados';
+import { rotas } from '@/app/api/rotas';
 
 export type Assinatura = {
   status: 'teste' | 'ativa' | 'atrasada' | 'cancelada' | 'cortesia' | null;
@@ -51,26 +52,14 @@ export const EVENTO_ASSINATURA = 'ceifeiro:assinatura';
 // Força uma nova leitura em todas as telas abertas (ex.: depois de contratar ou cancelar).
 export const recarregarAssinatura = () => window.dispatchEvent(new Event(EVENTO_ASSINATURA));
 
-// Uma leitura por minuto basta: as telas trocam muito e a situação muda pouco.
-let cache: { em: number; dados: Promise<Assinatura | null> } | null = null;
-function carregar(forcar = false) {
-  if (!forcar && cache && Date.now() - cache.em < 60_000) return cache.dados;
-  const dados = api.get<Assinatura>('/assinatura').then(({ data }) => data).catch(() => null);
-  cache = { em: Date.now(), dados };
-  return dados;
-}
-
-export function useAssinatura() {
-  const [assinatura, setAssinatura] = useState<Assinatura | null>(null);
+export function useAssinatura(): Assinatura | null {
+  const { dados } = useDados<Assinatura>(rotas.assinatura);
   useEffect(() => {
-    let vivo = true;
-    const atualizar = (forcar = false) => carregar(forcar).then((dados) => { if (vivo) setAssinatura(dados); });
-    void atualizar();
-    const onBloqueio = () => void atualizar(true);
+    const onBloqueio = () => void atualizar(rotas.assinatura);
     window.addEventListener(EVENTO_ASSINATURA, onBloqueio);
-    return () => { vivo = false; window.removeEventListener(EVENTO_ASSINATURA, onBloqueio); };
+    return () => window.removeEventListener(EVENTO_ASSINATURA, onBloqueio);
   }, []);
-  return assinatura;
+  return dados ?? null;
 }
 
 export const dataBr = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString('pt-BR') : '');

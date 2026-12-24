@@ -1,43 +1,32 @@
 "use client";
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import Link from "next/link";
 import { Cake, Calendar, Cast, ChevronRight, Church, DollarSign, Eye, EyeOff, Package, UserPlus, Users } from "lucide-react";
 
 import MenuLateral from "@/app/components/menuLateral/menuLateral";
 import AssinaturaAviso from "@/app/components/assinatura/AssinaturaAviso";
 import { brl, cents } from "@/app/utils/money";
-import api from "@/app/api/api";
-import { buscarAniversariantes, cartoes, MESES, type Aniversariante } from "@/app/components/aniversariantes/aniversario";
+import { useDados, useLista, useTotal } from "@/app/api/dados";
+import { rotas } from "@/app/api/rotas";
+import { useSessao } from "@/app/utils/sessao";
+import { cartoes, MESES, type Aniversariante } from "@/app/components/aniversariantes/aniversario";
 
-type Totais = { membros: number | null; eventos: number | null; visitantes: number | null; entregues: number | null; andamento: number | null; recusados: number | null };
 type Filial = { id_igreja: number; nome: string };
 
 const LIMITE_FILIAIS = 5;
 const numero = (v: number | null) => (v === null ? "—" : v.toLocaleString("pt-BR"));
 
-// Busca um contador sem derrubar a tela: em caso de erro mostra "—".
-async function contar(url: string): Promise<number | null> {
-  try {
-    const { data } = await api.get(url);
-    const n = Number(data);
-    return Number.isFinite(n) ? n : null;
-  } catch {
-    return null;
-  }
-}
-
 // Card do Início: quem faz aniversário hoje e nos próximos dias do mês.
 function Aniversariantes() {
-  const [lista, setLista] = useState<Aniversariante[] | null>(null);
   const hoje = new Date();
-  useEffect(() => { buscarAniversariantes(new Date().getMonth()).then(setLista).catch(() => setLista([])); }, []);
-  const todos = cartoes(lista ?? [], hoje.getFullYear(), hoje.getMonth(), hoje);
+  const { lista, carregando } = useLista<Aniversariante>(rotas.aniversariantes(hoje.getMonth()));
+  const todos = cartoes(lista, hoje.getFullYear(), hoje.getMonth(), hoje);
   const proximos = todos.filter((c) => c.quando !== "pass").slice(0, 3);
   const mes = MESES[hoje.getMonth()];
   return (
     <div className="card stat">
       <h4><Cake className="i" aria-hidden="true" />Aniversariantes</h4>
-      {lista === null ? (
+      {carregando ? (
         <p className="lbl" style={{ color: "#64748b" }}>Carregando…</p>
       ) : proximos.length === 0 ? (
         <p className="lbl" style={{ color: "#64748b" }}>{todos.length === 0 ? `Nenhum aniversariante em ${mes}.` : `Os aniversários de ${mes} já passaram.`}</p>
@@ -63,40 +52,17 @@ function Mais({ href }: { href: string }) {
 }
 
 export default function Inicio() {
-  const [nome, setNome] = useState("");
-  const [cargo, setCargo] = useState("");
-  const [totais, setTotais] = useState<Totais>({ membros: null, eventos: null, visitantes: null, entregues: null, andamento: null, recusados: null });
-  const [saldo, setSaldo] = useState<bigint | null>(null);
+  const sessao = useSessao();
+  const nome = sessao?.nome ?? "";
+  const cargo = sessao?.cargo ?? "";
+  const totais = {
+    membros: useTotal(rotas.total.membros(sessao)), eventos: useTotal(rotas.total.eventos(sessao)), visitantes: useTotal(rotas.total.visitantes(sessao)),
+    entregues: useTotal(rotas.total.entregues(sessao)), andamento: useTotal(rotas.total.andamento(sessao)), recusados: useTotal(rotas.total.recusados(sessao)),
+  };
+  const { dados: conta } = useDados<{ saldo?: string }>(rotas.saldo(sessao));
+  const saldo = conta ? cents(String(conta.saldo ?? "")) : null;
   const [saldoVisivel, setSaldoVisivel] = useState(false);
-  const [filiais, setFiliais] = useState<Filial[] | null>(null);
-
-  useEffect(() => {
-    const igreja = sessionStorage.getItem("id_igreja");
-    const meuCargo = sessionStorage.getItem("cargo") || "";
-    setNome(sessionStorage.getItem("nome") || "");
-    setCargo(meuCargo);
-    if (!igreja) return;
-
-    Promise.all([
-      contar(`/membro/count/${igreja}`),
-      contar(`/evento/count/${igreja}`),
-      contar(`/visitante/count/${igreja}`),
-      contar(`/pedido/count/entregue/${igreja}`),
-      contar(`/pedido/count/em-andamento/${igreja}`),
-      contar(`/pedido/count/recusados/${igreja}`),
-    ]).then(([membros, eventos, visitantes, entregues, andamento, recusados]) =>
-      setTotais({ membros, eventos, visitantes, entregues, andamento, recusados }));
-
-    api.get(`/financas/saldo/${igreja}`)
-      .then(({ data }) => setSaldo(cents(String(data?.saldo ?? ""))))
-      .catch(() => setSaldo(null));
-
-    if (meuCargo === "Pastor Matriz") {
-      api.get(`/igreja/subordinadas/${igreja}`)
-        .then(({ data }) => setFiliais(Array.isArray(data) ? data : []))
-        .catch(() => setFiliais([]));
-    }
-  }, []);
+  const { lista: filiais, carregando: buscandoFiliais } = useLista<Filial>(rotas.subordinadas(sessao));
 
   const SaldoIcon = saldoVisivel ? EyeOff : Eye;
 
@@ -157,17 +123,17 @@ export default function Inicio() {
               {cargo === "Pastor Matriz" && (
                 <div className="card stat">
                   <h4><Church className="i" aria-hidden="true" />Igrejas Subordinadas</h4>
-                  {filiais && filiais.length === 0 ? (
+                  {!buscandoFiliais && filiais.length === 0 ? (
                     <p className="lbl" style={{ color: "#64748b" }}>Nenhuma filial cadastrada ainda.</p>
                   ) : (
                     <ul style={{ margin: "18px 0 0", padding: 0, listStyle: "none", display: "grid", gap: 8, fontSize: 16 }}>
-                      {(filiais || []).slice(0, LIMITE_FILIAIS).map((f) => (
+                      {filiais.slice(0, LIMITE_FILIAIS).map((f) => (
                         <li key={f.id_igreja} style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
                           <span aria-hidden="true" style={{ flex: "none", width: 8, height: 8, borderRadius: 99, background: "#2D6A4F" }} />
                           <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{f.nome}</span>
                         </li>
                       ))}
-                      {filiais && filiais.length > LIMITE_FILIAIS && <li style={{ color: "#64748b" }}>e mais {filiais.length - LIMITE_FILIAIS}</li>}
+                      {filiais.length > LIMITE_FILIAIS && <li style={{ color: "#64748b" }}>e mais {filiais.length - LIMITE_FILIAIS}</li>}
                     </ul>
                   )}
                   <Mais href="/pages/igrejas" />

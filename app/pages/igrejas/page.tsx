@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 import { format } from "date-fns";
 import { toast, ToastContainer } from "react-toastify";
 import { Church, Map as MapIcon, MapPin, Plus, TriangleAlert, UserRound } from "lucide-react";
@@ -8,10 +8,12 @@ import { Church, Map as MapIcon, MapPin, Plus, TriangleAlert, UserRound } from "
 import NovaFilialModal from "@/app/components/filiais/NovaFilialModal";
 import ConvitePastorModal from "@/app/components/filiais/ConvitePastorModal";
 import { Modal, ViewRow } from "@/app/components/ui/Modal";
-import { initials, PageShell, SearchBox, SortMenu } from "@/app/components/ui/PageParts";
+import { initials, PageShell, SearchBox, SortMenu, Carregando } from "@/app/components/ui/PageParts";
 import { brDate } from "@/app/utils/date";
 import { displayPhone } from "@/app/utils/phone";
-import api from "../../api/api";
+import { useLista } from "@/app/api/dados";
+import { rotas } from "@/app/api/rotas";
+import { useSessao } from "@/app/utils/sessao";
 
 import "react-toastify/dist/ReactToastify.css";
 
@@ -33,36 +35,21 @@ const linhaDe = (aba: Aba, r: Linha): string[] => aba === "membros"
     : [String(r.nome ?? ""), brDate(r.birth as string) || "—", brDate(r.data_congresso as string) || "—", r.qtd_membros != null ? String(r.qtd_membros) : "—"];
 
 export default function Igrejas() {
-  const [igrejas, setIgrejas] = useState<Igreja[]>([]);
-  const [situacao, setSituacao] = useState<Record<number, Situacao>>({});
+  const sessao = useSessao();
+  const { lista: igrejas, carregando } = useLista<Igreja>(rotas.igrejas(sessao));
+  const { lista: situacoes } = useLista<Situacao>(rotas.filiais);
+  const situacao: Record<number, Situacao> = useMemo(() => Object.fromEntries(situacoes.map((s) => [s.id_igreja, s])), [situacoes]);
   const [busca, setBusca] = useState("");
   const [ordem, setOrdem] = useState<Sort>("nome");
-  const [cargo, setCargo] = useState<string | null>(null);
-  const [reload, setReload] = useState(0);
 
   const [sel, setSel] = useState<Igreja | null>(null);
   const [aba, setAba] = useState<Aba>("membros");
-  const [linhas, setLinhas] = useState<Linha[] | null>(null);
+  // Dados da aba aberta nos detalhes.
+  const { lista: linhas, carregando: buscandoLinhas } = useLista<Linha>(sel ? `${ROTAS[aba]}${sel.id_igreja}` : null);
   const [novaAberta, setNovaAberta] = useState(false);
   const [convite, setConvite] = useState<{ id_igreja: number; nome: string; nova?: boolean } | null>(null);
 
-  const pastorMatriz = cargo === "Pastor Matriz";
-  const recarregar = () => setReload((n) => n + 1);
-
-  useEffect(() => { setCargo(sessionStorage.getItem("cargo")); }, []);
-
-  useEffect(() => {
-    const id_user = sessionStorage.getItem("id_user");
-    api.get(`/igreja/subordinadasUser/${id_user}`).then(({ data }) => setIgrejas(Array.isArray(data) ? data : [])).catch(() => setIgrejas([]));
-    api.get("/igreja/filiais").then(({ data }) => setSituacao(Object.fromEntries((data as Situacao[]).map((s) => [s.id_igreja, s])))).catch(() => setSituacao({}));
-  }, [reload]);
-
-  // Dados da aba aberta nos detalhes.
-  useEffect(() => {
-    if (!sel) return;
-    setLinhas(null);
-    api.get(`${ROTAS[aba]}${sel.id_igreja}`).then(({ data }) => setLinhas(Array.isArray(data) ? data : [])).catch(() => setLinhas([]));
-  }, [sel, aba]);
+  const pastorMatriz = sessao?.cargo === "Pastor Matriz";
 
   const lista = useMemo(() => {
     const termo = busca.trim().toLowerCase();
@@ -98,9 +85,9 @@ export default function Igrejas() {
                 <div className="tbl-wrap">
                   <div className="dt" style={{ minWidth: 560 }}>
                     <div className="dt-h" style={{ gridTemplateColumns: "repeat(4, minmax(0, 1fr))" }}>{COLS[aba].map((c) => <span key={c}>{c}</span>)}</div>
-                    {linhas === null && <p className="empty">Carregando...</p>}
-                    {linhas?.length === 0 && <p className="empty">Nada cadastrado.</p>}
-                    {linhas?.map((r, idx) => (
+                    {buscandoLinhas && <p className="empty">Carregando...</p>}
+                    {!buscandoLinhas && linhas.length === 0 && <p className="empty">Nada cadastrado.</p>}
+                    {linhas.map((r, idx) => (
                       <div key={idx} className="dt-r" style={{ gridTemplateColumns: "repeat(4, minmax(0, 1fr))" }}>
                         {linhaDe(aba, r).map((v, j) => <span key={j} data-label={COLS[aba][j]}>{v}</span>)}
                       </div>
@@ -114,12 +101,11 @@ export default function Igrejas() {
           <NovaFilialModal
             isOpen={novaAberta}
             onClose={() => setNovaAberta(false)}
-            onCreated={(filial) => { setNovaAberta(false); recarregar(); setConvite({ ...filial, nova: true }); }}
+            onCreated={(filial) => { setNovaAberta(false); setConvite({ ...filial, nova: true }); }}
           />
           <ConvitePastorModal
             filial={convite}
             onClose={() => { if (convite?.nova) toast.success("Filial cadastrada!", { position: "top-center", autoClose: 1800 }); setConvite(null); }}
-            onGenerated={recarregar}
           />
           <ToastContainer />
         </>
@@ -131,7 +117,7 @@ export default function Igrejas() {
         {pastorMatriz && <button type="button" className="btn-add" onClick={() => setNovaAberta(true)}><Plus className="i s20" aria-hidden="true" />Nova Igreja</button>}
       </div>
 
-      {lista.length === 0 ? (
+      {carregando ? <Carregando /> : lista.length === 0 ? (
         <div className="card empty">
           <h3 className="t1" style={{ fontSize: 20, color: "#1f2937" }}>Nenhuma igreja encontrada</h3>
           <p style={{ marginTop: 6 }}>{busca ? "Tente ajustar sua busca" : "Cadastre a primeira filial"}</p>

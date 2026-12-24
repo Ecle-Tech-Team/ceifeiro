@@ -4,6 +4,7 @@ import { toast } from 'react-toastify';
 import { Calendar, Hash, MapPin, Map as MapIcon, BookOpen } from 'lucide-react';
 import { EditRow, Modal } from '@/app/components/ui/Modal';
 import { apiMessage } from '@/app/components/ui/PageParts';
+import { erroCnpj, mascaraCnpj } from '@/app/utils/cnpj';
 import api from '@/app/api/api';
 
 type Props = {
@@ -38,6 +39,7 @@ export default function NovaFilialModal({ isOpen, onClose, onCreated }: Props) {
       toast.warn('Preencha todos os campos, exceto o setor.', { position: 'top-center' });
       return;
     }
+    if (erroCnpj(dados.cnpj)) return void toast.warn(erroCnpj(dados.cnpj), { position: 'top-center' });
     setEnviando(true);
     try {
       const { data } = await api.post('/igreja/filial', dados);
@@ -66,7 +68,7 @@ export default function NovaFilialModal({ isOpen, onClose, onCreated }: Props) {
         <div className="ed-f">
           <span className="ed-l">Dados da igreja</span>
           <div className="vw">
-            <EditRow icon={Hash} label="CNPJ" htmlFor="nf-cnpj"><input id="nf-cnpj" className="ed-in" placeholder="00.000.000/0000-00" maxLength={20} value={dados.cnpj} onChange={set('cnpj')} /></EditRow>
+            <EditRow icon={Hash} label="CNPJ" htmlFor="nf-cnpj"><input id="nf-cnpj" className="ed-in" placeholder="00.000.000/0000-00" maxLength={20} autoCapitalize="characters" autoComplete="off" value={dados.cnpj} onChange={(e) => setDados((atual) => ({ ...atual, cnpj: mascaraCnpj(e.target.value) }))} /></EditRow>
             <EditRow icon={Calendar} label="Fundação" htmlFor="nf-fund"><input id="nf-fund" className="ed-in" type="date" value={dados.data_fundacao} onChange={set('data_fundacao')} /></EditRow>
             <EditRow icon={BookOpen} label="Ministério" htmlFor="nf-min"><input id="nf-min" className="ed-in" placeholder="Nome do ministério" maxLength={150} value={dados.ministerio} onChange={set('ministerio')} /></EditRow>
             <EditRow icon={MapIcon} label="Setor" htmlFor="nf-set"><input id="nf-set" className="ed-in" placeholder="Opcional" maxLength={150} value={dados.setor} onChange={set('setor')} /></EditRow>

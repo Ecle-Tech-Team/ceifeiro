@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { toast, ToastContainer } from "react-toastify";
 import { Building2, CalendarDays, Clock, Download, Hash, Lock, MessageCircle, Plus, TextQuote, UserRound } from "lucide-react";
@@ -13,6 +13,11 @@ import { apiMessage, PageShell } from "@/app/components/ui/PageParts";
 import { brDate } from "@/app/utils/date";
 import { displayPhone } from "@/app/utils/phone";
 import api from "@/app/api/api";
+import { mudar, useDados } from "@/app/api/dados";
+import { statusDe } from "@/app/api/fila";
+import { rotas } from "@/app/api/rotas";
+import { useMembros } from "@/app/components/shared/useMembros";
+import { useSessao } from "@/app/utils/sessao";
 
 import "react-toastify/dist/ReactToastify.css";
 
@@ -20,7 +25,6 @@ import "react-toastify/dist/ReactToastify.css";
 // O número sai da API na emissão; a prévia mostra o próximo número esperado.
 
 type Filtro = "todas" | Tipo;
-type Membro = { id_membro: number; nome: string };
 type Form = { tipo: Tipo; id_membro: string; destino: string; dias: string; obs: string };
 type Dados = Igreja & { cartas: Carta[] };
 
@@ -49,10 +53,10 @@ function textoWhatsapp(c: Carta) {
 }
 
 export default function Cartas() {
-  const [dados, setDados] = useState<Dados | null>(null);
-  const [erro, setErro] = useState("");
-  const [semAcesso, setSemAcesso] = useState(false);
-  const [membros, setMembros] = useState<Membro[]>([]);
+  const { dados, erro: falha } = useDados<Dados>(rotas.cartas);
+  const semAcesso = statusDe(falha) === 403;
+  const erro = falha && !dados ? apiMessage(falha, "Não foi possível carregar as cartas.") : "";
+  const { membros } = useMembros();
   const [filtro, setFiltro] = useState<Filtro>("todas");
   const [modal, setModal] = useState<null | "nova" | "previa" | "doc">(null);
   const [form, setForm] = useState<Form>(vazio);
@@ -60,30 +64,8 @@ export default function Cartas() {
   const [emitindo, setEmitindo] = useState(false);
   const [confirmarEnvio, setConfirmarEnvio] = useState(false);
   const [imprimir, setImprimir] = useState<Carta | null>(null);
-  const [assinante, setAssinante] = useState<string | null>(null);
+  const assinante = useSessao()?.nome || null;
   const hoje = hojeIso();
-
-  const carregar = useCallback(async () => {
-    setErro("");
-    try {
-      const { data } = await api.get<Dados>("/carta");
-      setDados(data);
-    } catch (e) {
-      if ((e as { response?: { status?: number } })?.response?.status === 403) setSemAcesso(true);
-      else setErro(apiMessage(e, "Não foi possível carregar as cartas."));
-    }
-  }, []);
-
-  useEffect(() => {
-    void carregar();
-    setAssinante(sessionStorage.getItem("nome"));
-    const igreja = sessionStorage.getItem("id_igreja");
-    if (igreja) {
-      api.get(`/membro/igreja/${igreja}`)
-        .then(({ data }) => setMembros((Array.isArray(data) ? data : []).map((m: Membro) => ({ id_membro: m.id_membro, nome: m.nome })).sort((a: Membro, b: Membro) => a.nome.localeCompare(b.nome, "pt-BR"))))
-        .catch(() => setMembros([]));
-    }
-  }, [carregar]);
 
   const todas = useMemo(() => dados?.cartas ?? [], [dados]);
   const lista = todas.filter((c) => filtro === "todas" || c.tipo === filtro);
@@ -104,7 +86,7 @@ export default function Cartas() {
     setEmitindo(true);
     try {
       const { data } = await api.post<Carta>("/carta", { tipo: form.tipo, id_membro: Number(form.id_membro), destino: previa.destino, observacao: previa.observacao, dias: Number(form.dias) });
-      setDados((d) => d && { ...d, cartas: [data, ...d.cartas] });
+      mudar<Dados>(rotas.cartas, (d) => ({ ...d, cartas: [data, ...d.cartas.filter((c) => c.id_carta !== data.id_carta)] }));
       setSel(data.id_carta);
       setModal("doc");
       setFiltro("todas");

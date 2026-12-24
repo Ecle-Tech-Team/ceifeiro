@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 import { toast, ToastContainer } from "react-toastify";
 import { CalendarDays, Check, Lock, MessageCircle, Plus, Search, Trash2 } from "lucide-react";
 
@@ -12,6 +12,10 @@ import { apiMessage, PageShell } from "@/app/components/ui/PageParts";
 import { brDate } from "@/app/utils/date";
 import { displayPhone } from "@/app/utils/phone";
 import api from "@/app/api/api";
+import { ajuste, mudar, noToque, useDados } from "@/app/api/dados";
+import { statusDe } from "@/app/api/fila";
+import { rotas } from "@/app/api/rotas";
+import { useMembros } from "@/app/components/shared/useMembros";
 
 import "react-toastify/dist/ReactToastify.css";
 
@@ -21,7 +25,6 @@ import "react-toastify/dist/ReactToastify.css";
 type Status = "pend" | "ok" | "troca";
 type Item = { id_item: number; funcao: string; id_membro: number; nome: string; celular: string | null; status: Status; motivo: string | null };
 type Escala = { id_escala: number; titulo: string; data: string; hora: string; itens: Item[] };
-type Membro = { id_membro: number; nome: string };
 type Sub = { id_membro: number; nome: string; nesta: boolean; ocupado: boolean; ultima: string | null };
 type Linha = { funcao: string; id_membro: string };
 type Form = { titulo: string; data: string; hora: string; itens: Linha[]; repetir: boolean };
@@ -59,10 +62,10 @@ const lembrete = (e: Escala, i: Item) =>
   `Olá, ${primeiroNome(i.nome)}! Você está na escala do ${e.titulo}, ${brDate(e.data).slice(0, 5)}, às ${horaCurta(e.hora)}, servindo ${naFuncao(i.funcao)}. Pode confirmar se vai estar lá? Deus abençoe!`;
 
 export default function Escalas() {
-  const [escalas, setEscalas] = useState<Escala[] | null>(null);
-  const [erro, setErro] = useState("");
-  const [semAcesso, setSemAcesso] = useState(false);
-  const [membros, setMembros] = useState<Membro[]>([]);
+  const { dados: escalas, erro: falha } = useDados<Escala[]>(rotas.escalas);
+  const semAcesso = statusDe(falha) === 403;
+  const erro = falha && !escalas ? apiMessage(falha, "Não foi possível carregar as escalas.") : "";
+  const { membros } = useMembros();
   const [filtro, setFiltro] = useState<Filtro>("todas");
   const [troca, setTroca] = useState<number | null>(null);
   const [subs, setSubs] = useState<Sub[] | null>(null);
@@ -74,27 +77,6 @@ export default function Escalas() {
   const [form, setForm] = useState<Form | null>(null);
   const [lembrar, setLembrar] = useState<number | null>(null);
   const hoje = hojeIso();
-
-  const carregar = useCallback(async () => {
-    setErro("");
-    try {
-      const { data } = await api.get<Escala[]>("/escala");
-      setEscalas(Array.isArray(data) ? data : []);
-    } catch (e) {
-      if ((e as { response?: { status?: number } })?.response?.status === 403) setSemAcesso(true);
-      else setErro(apiMessage(e, "Não foi possível carregar as escalas."));
-    }
-  }, []);
-
-  useEffect(() => {
-    void carregar();
-    const igreja = sessionStorage.getItem("id_igreja");
-    if (igreja) {
-      api.get(`/membro/igreja/${igreja}`)
-        .then(({ data }) => setMembros((Array.isArray(data) ? data : []).map((m: Membro) => ({ id_membro: m.id_membro, nome: m.nome })).sort((a: Membro, b: Membro) => a.nome.localeCompare(b.nome, "pt-BR"))))
-        .catch(() => setMembros([]));
-    }
-  }, [carregar]);
 
   const todas = useMemo(() => escalas ?? [], [escalas]);
   const contar = (st: Status) => todas.reduce((n, e) => n + e.itens.filter((i) => i.status === st).length, 0);
@@ -133,24 +115,32 @@ export default function Escalas() {
     try { await fn(); } catch (e) { toast.error(apiMessage(e, erroMsg), toastConfig); } finally { setOcupado(false); }
   }
 
+  const comItem = (id: number, novo: Partial<Item>) => (l: Escala[]) => l.map((e) => ({ ...e, itens: e.itens.map((i) => (i.id_item === id ? { ...i, ...novo } : i)) }));
+
   const trocar = () => sel && escolhido && acao(async () => {
     await api.put(`/escala/item/${sel.i.id_item}`, { id_membro: escolhido.id_membro });
+    mudar(rotas.escalas, comItem(sel.i.id_item, { id_membro: escolhido.id_membro, nome: escolhido.nome, celular: null, status: "pend", motivo: null }));
     setTroca(null);
-    await carregar();
     toast.success(`${primeiroNome(escolhido.nome)} foi escalado. Agora é só confirmar.`, toastConfig);
   }, "Não foi possível trocar a pessoa.");
 
-  const confirmar = () => sel && acao(async () => {
-    await api.put(`/escala/item/${sel.i.id_item}/confirmar`);
+  // Marca na hora; se o servidor recusar, volta ao que era.
+  const confirmar = () => {
+    if (!sel) return;
+    const { id_item, nome } = sel.i;
+    noToque({
+      enviar: () => api.put(`/escala/item/${id_item}/confirmar`),
+      ajustes: [ajuste(rotas.escalas, comItem(id_item, { status: "ok", motivo: null }))],
+      ok: () => toast.success(`Presença de ${primeiroNome(nome)} confirmada`, toastConfig),
+      falhou: (e) => toast.error(apiMessage(e, "Não foi possível confirmar."), toastConfig),
+    });
     setTroca(null);
-    await carregar();
-    toast.success(`Presença de ${primeiroNome(sel.i.nome)} confirmada`, toastConfig);
-  }, "Não foi possível confirmar.");
+  };
 
   const remover = () => sel && acao(async () => {
     const { data } = await api.delete<{ escala_removida: boolean }>(`/escala/item/${sel.i.id_item}`);
+    mudar<Escala[]>(rotas.escalas, (l) => l.map((e) => ({ ...e, itens: e.itens.filter((i) => i.id_item !== sel.i.id_item) })).filter((e) => e.itens.length));
     setConfirmarRemover(false); setTroca(null);
-    await carregar();
     toast.success(data.escala_removida ? "Escala removida: não sobrou ninguém nela" : "Removido da escala", toastConfig);
   }, "Não foi possível tirar da escala.");
 
@@ -173,7 +163,6 @@ export default function Escalas() {
       itens: form.itens.map((l) => ({ funcao: l.funcao, id_membro: Number(l.id_membro) })),
     });
     setNova(false);
-    await carregar();
     toast.success(data.criadas.length > 1 ? `${data.criadas.length} escalas publicadas` : "Escala publicada", toastConfig);
   }, "Não foi possível publicar a escala.");
 

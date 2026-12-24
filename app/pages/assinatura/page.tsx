@@ -1,9 +1,11 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Check, CreditCard, ExternalLink, Info, XCircle } from "lucide-react";
 
 import api from "@/app/api/api";
+import { atualizar, useLista } from "@/app/api/dados";
+import { rotas } from "@/app/api/rotas";
 import { PageShell } from "@/app/components/ui/PageParts";
 import { ConfirmDialog } from "@/app/components/ui/Modal";
 import { avisoDeLimite, dataBr, recarregarAssinatura, useAssinatura, type Assinatura } from "@/app/components/assinatura/AssinaturaAviso";
@@ -90,37 +92,28 @@ const mensagem = (error: unknown) =>
 
 export default function AssinaturaPage() {
   const assinatura = useAssinatura();
-  const [planos, setPlanos] = useState<Plano[]>([]);
-  const [faturas, setFaturas] = useState<Fatura[]>([]);
+  const gerencia = !!assinatura?.gerencia;
+  const contratada = !!assinatura?.contratada;
+  const urlFaturas = gerencia && contratada ? rotas.faturas : null;
+  const { lista: planos } = useLista<Plano>(rotas.planos);
+  const { lista: faturas } = useLista<Fatura>(urlFaturas);
   const [ocupado, setOcupado] = useState<string | null>(null);
   const [erro, setErro] = useState("");
   const [aviso, setAviso] = useState("");
   const [confirmarCancelar, setConfirmarCancelar] = useState(false);
 
-  useEffect(() => {
-    api.get<Plano[]>("/assinatura/planos").then(({ data }) => setPlanos(Array.isArray(data) ? data : [])).catch(() => setPlanos([]));
-  }, []);
-
-  const carregarFaturas = useCallback(() => {
-    api.get<Fatura[]>("/assinatura/faturas").then(({ data }) => setFaturas(Array.isArray(data) ? data : [])).catch(() => setFaturas([]));
-  }, []);
-  const gerencia = !!assinatura?.gerencia;
-  const contratada = !!assinatura?.contratada;
-  useEffect(() => { if (gerencia && contratada) carregarFaturas(); else setFaturas([]); }, [gerencia, contratada, carregarFaturas]);
-
   // Volta do pagamento (outra aba ou o mesmo navegador): relê a situação e as faturas.
   useEffect(() => {
-    const onFoco = () => { recarregarAssinatura(); if (gerencia && contratada) carregarFaturas(); };
+    const onFoco = () => { recarregarAssinatura(); if (urlFaturas) void atualizar(urlFaturas); };
     window.addEventListener("focus", onFoco);
     return () => window.removeEventListener("focus", onFoco);
-  }, [gerencia, contratada, carregarFaturas]);
+  }, [urlFaturas]);
 
   async function assinar(plano: Plano) {
     setErro(""); setAviso(""); setOcupado(plano.codigo);
     try {
       const { data } = await api.post<{ url: string | null; acao: "contratada" | "troca" | "mantida" }>("/assinatura/checkout", { plano: plano.codigo });
       recarregarAssinatura();
-      carregarFaturas();
       if (data?.acao === "mantida") setAviso(`Troca desfeita. Você continua no plano ${plano.nome}, e a fatura em aberto voltou ao valor dele.`);
       else if (data?.url) window.location.assign(data.url);
       else setAviso(`Plano ${plano.nome} escolhido. Ele passa a valer quando a fatura for paga; ela aparece aqui em instantes.`);

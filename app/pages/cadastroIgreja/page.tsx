@@ -10,6 +10,7 @@ import { AuthInput, AuthShell, AuthSteps } from '@/app/components/auth/AuthParts
 import { TERMOS_VERSAO, TermosConteudo } from '@/app/components/auth/Termos';
 import { Modal } from '@/app/components/ui/Modal';
 import { apiMessage } from '@/app/components/ui/PageParts';
+import { erroCnpj, mascaraCnpj, recusaDeCnpj } from '@/app/utils/cnpj';
 import api from '../../api/api';
 
 const vazio = { nome: '', cnpj: '', data_fundacao: '', ministerio: '', setor: '', cep: '', cidade: '', endereco: '', bairro: '' };
@@ -25,11 +26,6 @@ const OBRIGATORIOS: [Campo, string][] = [
   ['bairro', 'Informe o bairro.'],
 ];
 
-// 12345678000190 -> 12.345.678/0001-90 (aceita digitação parcial).
-function mascaraCnpj(v: string) {
-  const d = v.replace(/\D/g, '').slice(0, 14);
-  return d.replace(/^(\d{2})(\d)/, '$1.$2').replace(/^(\d{2})\.(\d{3})(\d)/, '$1.$2.$3').replace(/\.(\d{3})(\d)/, '.$1/$2').replace(/(\d{4})(\d)/, '$1-$2');
-}
 const mascaraCep = (d: string) => (d.length > 5 ? `${d.slice(0, 5)}-${d.slice(5)}` : d);
 const hoje = () => new Date().toISOString().slice(0, 10);
 
@@ -68,7 +64,7 @@ export default function CadastroIgreja() {
     event.preventDefault();
     const novos: Partial<Record<Campo, string>> = {};
     for (const [k, msg] of OBRIGATORIOS) if (!dados[k].trim()) novos[k] = msg;
-    if (!novos.cnpj && dados.cnpj.replace(/\D/g, '').length !== 14) novos.cnpj = 'O CNPJ tem 14 números.';
+    if (!novos.cnpj && erroCnpj(dados.cnpj)) novos.cnpj = erroCnpj(dados.cnpj);
     if (!novos.cep && dados.cep.length !== 8) novos.cep = 'O CEP tem 8 números.';
     if (!novos.data_fundacao && dados.data_fundacao > hoje()) novos.data_fundacao = 'A data de fundação não pode estar no futuro.';
     setErros(novos);
@@ -83,7 +79,8 @@ export default function CadastroIgreja() {
     setEnviando(true);
     try {
       const corpo = Object.fromEntries(Object.entries(dados).map(([k, v]) => [k, v.trim()]));
-      const { data } = await api.post('/igreja', { ...corpo, termos_versao: TERMOS_VERSAO });
+      // Voltou para corrigir algo: o código desta aba faz a API continuar o mesmo cadastro.
+      const { data } = await api.post('/igreja', { ...corpo, termos_versao: TERMOS_VERSAO, registration_token: sessionStorage.getItem('igrejaCadastroToken') ?? undefined });
       sessionStorage.setItem('igrejaCadastroId', String(data.id_igreja));
       sessionStorage.setItem('igrejaCadastroNome', String(data.nome));
       sessionStorage.setItem('igrejaCadastroToken', String(data.registration_token));
@@ -91,6 +88,13 @@ export default function CadastroIgreja() {
     } catch (error) {
       setEnviando(false);
       setTermos(false);
+      const cnpj = recusaDeCnpj(error);
+      if (cnpj) {
+        setErros((e) => ({ ...e, cnpj }));
+        // Depois do modal, que ao fechar devolve o foco ao botão.
+        setTimeout(() => document.getElementById('ci-cnpj')?.focus(), 60);
+        return;
+      }
       toast.error(apiMessage(error, 'Não foi possível cadastrar a igreja. Tente novamente.'), { position: 'top-center', autoClose: 4000 });
     }
   };
@@ -105,7 +109,7 @@ export default function CadastroIgreja() {
           <p className="au-sec-t">Dados da igreja</p>
           <div className="au-grid">
             <div className="au-f full"><label htmlFor="ci-nome">Nome da igreja</label><AuthInput id="ci-nome" type="text" maxLength={150} placeholder="Ex.: Congregação Jardim Esperança" {...campo('nome')} /></div>
-            <div className="au-f"><label htmlFor="ci-cnpj">CNPJ</label><AuthInput id="ci-cnpj" type="text" inputMode="numeric" placeholder="00.000.000/0000-00" {...campo('cnpj')} onChange={(e) => set('cnpj', mascaraCnpj(e.target.value))} /></div>
+            <div className="au-f"><label htmlFor="ci-cnpj">CNPJ</label><AuthInput id="ci-cnpj" type="text" autoCapitalize="characters" autoComplete="off" placeholder="00.000.000/0000-00" {...campo('cnpj')} onChange={(e) => set('cnpj', mascaraCnpj(e.target.value))} /></div>
             <div className="au-f"><label htmlFor="ci-data_fundacao">Data de fundação</label><AuthInput id="ci-data_fundacao" type="date" max={hoje()} {...campo('data_fundacao')} /></div>
             <div className="au-f"><label htmlFor="ci-ministerio">Ministério</label><AuthInput id="ci-ministerio" type="text" maxLength={150} placeholder="Nome do ministério" {...campo('ministerio')} /></div>
             <div className="au-f"><label htmlFor="ci-setor">Setor <span style={{ fontWeight: 600, color: '#64748b' }}>(opcional)</span></label><AuthInput id="ci-setor" type="text" maxLength={150} placeholder="Ex.: 02" {...campo('setor')} /></div>

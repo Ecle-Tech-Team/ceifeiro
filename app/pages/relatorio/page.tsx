@@ -1,13 +1,16 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 import { ArrowDownLeft, ArrowUpRight, Download, Lock, Scale } from "lucide-react";
 
 import ExportarRelatorio, { type Lancamento } from "@/app/components/relatorio/Exportar";
 import { PageShell } from "@/app/components/ui/PageParts";
 import { brDate } from "@/app/utils/date";
 import { brl, cents } from "@/app/utils/money";
-import api from "@/app/api/api";
+import { useDados, useLista } from "@/app/api/dados";
+import { statusDe } from "@/app/api/fila";
+import { rotas } from "@/app/api/rotas";
+import { useSessao } from "@/app/utils/sessao";
 
 type Entry = Lancamento;
 type Per = "mes" | "ant" | "ano" | "custom";
@@ -50,23 +53,15 @@ function Categorias({ titulo, tipo, itens }: { titulo: string; tipo: "in" | "out
 }
 
 export default function Relatorio() {
-  const [entries, setEntries] = useState<Entry[]>([]);
+  const sessao = useSessao();
+  const { lista: entries, erro, carregando } = useLista<Entry>(rotas.financas(sessao));
+  const estado = statusDe(erro) === 403 ? "sem-acesso" : erro ? "erro" : carregando ? "carregando" : "ok";
+  const igrejaNome = useDados<{ nome?: string }>(rotas.igreja(sessao)).dados?.nome ?? "";
+  const emitidoPor = sessao?.nome ?? "";
   const [per, setPer] = useState<Per>("mes");
   const [de, setDe] = useState(periodo("mes")[0]);
   const [ate, setAte] = useState(periodo("mes")[1]);
-  const [estado, setEstado] = useState<"carregando" | "ok" | "sem-acesso" | "erro">("carregando");
   const [exportando, setExportando] = useState(false);
-  const [igrejaNome, setIgrejaNome] = useState("");
-  const [emitidoPor, setEmitidoPor] = useState("");
-
-  useEffect(() => {
-    const igreja = sessionStorage.getItem("id_igreja");
-    setEmitidoPor(sessionStorage.getItem("nome") || "");
-    api.get(`/igreja/${igreja}`).then(({ data }) => setIgrejaNome(String(data?.nome ?? ""))).catch(() => {});
-    api.get(`/financas/${igreja}`)
-      .then(({ data }) => { setEntries(Array.isArray(data) ? data : []); setEstado("ok"); })
-      .catch((error) => setEstado(error?.response?.status === 403 ? "sem-acesso" : "erro"));
-  }, []);
 
   const escolher = (p: Per) => {
     setPer(p);

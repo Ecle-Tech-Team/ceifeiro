@@ -1,11 +1,11 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import logo from "@/public/marca/svg/ceifeiro-logo.svg";
 import perfilPastor from "@/public/images/Pastor 1.png";
-import { isMatriz } from "@/app/utils/auth";
+import { ehDaMatriz, useSessao } from "@/app/utils/sessao";
 
 import {
   Home,
@@ -36,22 +36,18 @@ type MenuItem = {
   onlyPastor?: boolean;
 };
 
+// O menu é montado de novo em cada tela: guarda onde a rolagem estava.
+let rolagem = 0;
+const useAntesDePintar = typeof window === "undefined" ? useEffect : useLayoutEffect;
+
 export default function MenuLateral() {
-  const [nome, setNome] = useState("");
-  const [cargo, setCargo] = useState("");
-  const [mounted, setMounted] = useState(false);
+  const sessao = useSessao();
+  const nome = sessao?.nome ?? "";
+  const cargo = sessao?.cargo ?? "";
+  const matriz = ehDaMatriz(sessao);
   const [open, setOpen] = useState(false);
-
-  useEffect(() => {
-    setNome(sessionStorage.getItem("nome") || "");
-    setCargo(sessionStorage.getItem("cargo") || "");
-    setMounted(true);
-  }, []);
-
-  const matriz = useMemo(() => {
-    if (!mounted) return false;
-    return isMatriz();
-  }, [mounted]);
+  const menuRef = useRef<HTMLElement>(null);
+  useAntesDePintar(() => { if (menuRef.current) menuRef.current.scrollTop = rolagem; }, []);
 
   const menuItems: MenuItem[] = [
     {
@@ -159,7 +155,7 @@ export default function MenuLateral() {
       <Menu aria-hidden="true" size={24} />
     </button>
     {open && <button type="button" className="sidebar-backdrop" onClick={() => setOpen(false)} aria-label="Fechar menu" />}
-    <aside id="menu-lateral" className={`app-sidebar fixed inset-y-0 left-0 z-50 h-screen w-64 overflow-y-auto border-r border-gray-200 bg-white shadow-xl ${open ? "is-open" : ""}`}>
+    <aside id="menu-lateral" ref={menuRef} onScroll={(e) => { rolagem = e.currentTarget.scrollTop; }} className={`app-sidebar fixed inset-y-0 left-0 z-50 h-screen w-64 overflow-y-auto border-r border-gray-200 bg-white shadow-xl ${open ? "is-open" : ""}`}>
       <div className="flex h-full flex-col">
         {/* Topo */}
         <div className="flex min-h-[80px] items-center justify-center border-b border-gray-100 px-3 lg:justify-start lg:px-6">

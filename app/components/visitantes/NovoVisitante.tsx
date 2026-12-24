@@ -8,6 +8,8 @@ import { CamposConsentimento, hojeIso, type Forma } from "@/app/components/lgpd/
 import { apiMessage } from "@/app/components/ui/PageParts";
 import { formatPhone, isValidPhone } from "@/app/utils/phone";
 import api from "@/app/api/api";
+import { useLista } from "@/app/api/dados";
+import { rotas } from "@/app/api/rotas";
 
 // Cadastro de visitante: o mesmo no app do obreiro (celular) e no acompanhamento (computador).
 type Membro = { id_membro: number; nome: string };
@@ -16,16 +18,11 @@ type Igreja = { id_igreja: number; nome: string };
 const Vazio = () => <span aria-hidden="true" />;
 const vazio = { nome: "", cristao: "", celular: "", convidado: "", data: "", congregacao: "", ministerio: "", igreja: "", forma: "" as Forma | "", em: "" };
 
-export function NovoVisitante({ open, onClose, onSaved, sheet = false }: { open: boolean; onClose: () => void; onSaved: () => void | Promise<void>; sheet?: boolean }) {
+export function NovoVisitante({ open, onClose, sheet = false }: { open: boolean; onClose: () => void; sheet?: boolean }) {
   const [d, setD] = useState(vazio);
-  const [membros, setMembros] = useState<Membro[]>([]);
-  const [igrejas, setIgrejas] = useState<Igreja[]>([]);
+  const { lista: membros } = useLista<Membro>(rotas.visitanteMembros);
+  const { lista: igrejas } = useLista<Igreja>(rotas.visitanteIgrejas);
   const [enviando, setEnviando] = useState(false);
-
-  useEffect(() => {
-    api.get("/visitante/membros").then(({ data }) => setMembros(Array.isArray(data) ? data : [])).catch(() => {});
-    api.get("/visitante/igreja").then(({ data }) => setIgrejas(Array.isArray(data) ? data : [])).catch(() => {});
-  }, []);
 
   useEffect(() => {
     if (open) setD({ ...vazio, data: hojeIso(), em: hojeIso(), igreja: sessionStorage.getItem("id_igreja") || "" });
@@ -57,7 +54,6 @@ export function NovoVisitante({ open, onClose, onSaved, sheet = false }: { open:
       });
       onClose();
       toast.success("Visitante cadastrado com sucesso!", { position: "top-center", autoClose: 1500 });
-      await onSaved();
     } catch (error) {
       toast.error(apiMessage(error, "Não foi possível cadastrar o visitante."), { position: "top-center", autoClose: 4000 });
     } finally {

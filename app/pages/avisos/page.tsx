@@ -9,8 +9,11 @@ import MenuLateral from "@/app/components/menuLateral/menuLateral";
 import AssinaturaAviso from "@/app/components/assinatura/AssinaturaAviso";
 import { ConfirmDialog, Modal, ViewRow } from "@/app/components/ui/Modal";
 import { agoLabel } from "@/app/utils/date";
-import { onCardClick } from "@/app/components/ui/PageParts";
+import { apiMessage, onCardClick, Carregando, useAvisoDeFalha } from "@/app/components/ui/PageParts";
 import api from "../../api/api";
+import { ajuste, mudar, noToque, useLista } from "@/app/api/dados";
+import { rotas } from "@/app/api/rotas";
+import { useSessao } from "@/app/utils/sessao";
 
 import "react-toastify/dist/ReactToastify.css";
 
@@ -48,11 +51,12 @@ function useClickOutside(ref: React.RefObject<HTMLElement | null>, onOutside: ()
 }
 
 export default function Avisos() {
-  const [cargo, setCargo] = useState<string | null>(null);
-  const [idIgreja, setIdIgreja] = useState<string | null>(null);
-  const [idMatriz, setIdMatriz] = useState<string | null>(null);
+  const sessao = useSessao();
+  const cargo = sessao?.cargo;
+  const url = rotas.avisos(sessao);
 
-  const [avisos, setAvisos] = useState<Aviso[]>([]);
+  const { lista: avisos, erro, carregando } = useLista<Aviso>(url);
+  useAvisoDeFalha(erro, "Erro ao carregar avisos.", toastConfig);
   const [busca, setBusca] = useState("");
   const [ordem, setOrdem] = useState<Sort>("recent");
   const [menuTitulo, setMenuTitulo] = useState(false);
@@ -73,27 +77,6 @@ export default function Avisos() {
   const pastorMatriz = cargo === "Pastor Matriz";
   // Pastores editam e excluem; avisos da Matriz só pelo Pastor Matriz.
   const podeEditar = (a: Aviso) => pastor && (!ehMatriz(a) || pastorMatriz);
-
-  useEffect(() => {
-    setCargo(sessionStorage.getItem("cargo"));
-    setIdIgreja(sessionStorage.getItem("id_igreja"));
-    setIdMatriz(sessionStorage.getItem("id_matriz"));
-  }, []);
-
-  const carregar = useCallback(async () => {
-    const igreja = sessionStorage.getItem("id_igreja");
-    if (!igreja) return setAvisos([]);
-    try {
-      const response = await api.get(`/avisos/matriz/${igreja}`);
-      setAvisos(Array.isArray(response.data) ? response.data : []);
-    } catch (error) {
-      // 404 = nenhum aviso publicado.
-      setAvisos([]);
-      if ((error as { response?: { status?: number } })?.response?.status !== 404) toast.error("Erro ao carregar avisos.", toastConfig);
-    }
-  }, []);
-
-  useEffect(() => { void carregar(); }, [carregar]);
 
   const lista = useMemo(() => {
     const termo = busca.trim().toLowerCase();
@@ -128,14 +111,13 @@ export default function Avisos() {
     try {
       if (selecionado) {
         await api.put(`/avisos/${selecionado.id_aviso}`, dados);
-        await carregar();
+        mudar<Aviso[]>(url, (l) => l.map((x) => (x.id_aviso === selecionado.id_aviso ? { ...x, ...dados } : x)));
         setSelecionado({ ...selecionado, ...dados });
         setModal("det");
         toast.success("Aviso atualizado com sucesso!", toastConfig);
       } else {
         const global = form.tipo === "matriz" && pastorMatriz;
-        await api.post("/avisos", { ...dados, is_global: global, id_matriz: global ? (idMatriz && idMatriz !== "null" ? idMatriz : idIgreja) : null });
-        await carregar();
+        await api.post("/avisos", { ...dados, is_global: global, id_matriz: global ? (sessao?.id_matriz || sessao?.id_igreja) : null });
         fechar();
         toast.success("Aviso publicado com sucesso!", toastConfig);
       }
@@ -147,19 +129,19 @@ export default function Avisos() {
     }
   }
 
-  async function excluir() {
+  // Some da lista na hora; se o servidor recusar, volta com o motivo.
+  function excluir() {
     if (!paraExcluir) return;
-    try {
-      await api.delete(`/avisos/${paraExcluir.id_aviso}`);
-      await carregar();
-      toast.success("Aviso removido com sucesso!", toastConfig);
-      fechar();
-    } catch (error) {
-      console.error("Erro ao excluir aviso:", error);
-      toast.error("Erro ao remover aviso.", toastConfig);
-    } finally {
-      setParaExcluir(null);
-    }
+    const id = paraExcluir.id_aviso;
+    noToque({
+      exclusao: true,
+      enviar: () => api.delete(`/avisos/${id}`),
+      ajustes: [ajuste<Aviso[]>(url, (l) => l.filter((x) => x.id_aviso !== id))],
+      ok: () => toast.success("Aviso removido com sucesso!", toastConfig),
+      falhou: (e) => toast.error(apiMessage(e, "Erro ao remover aviso."), toastConfig),
+    });
+    setParaExcluir(null);
+    fechar();
   }
 
   const editando = !!selecionado;
@@ -208,7 +190,7 @@ export default function Avisos() {
               <button type="button" className="btn-add" onClick={novo}><Plus className="i s20" aria-hidden="true" />Novo Aviso</button>
             </div>
 
-            {lista.length === 0 ? (
+            {carregando ? <Carregando /> : lista.length === 0 ? (
               <div className="card empty">
                 <h3 className="t1" style={{ fontSize: 20, color: "#1f2937" }}>Nenhum aviso encontrado</h3>
                 <p style={{ marginTop: 6 }}>{busca ? "Tente ajustar sua busca" : "Publique o primeiro aviso para a igreja"}</p>

@@ -1,11 +1,13 @@
 'use client'
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { toast } from 'react-toastify';
 import { Calendar, Check, Church, MessageSquare, Package, Truck } from 'lucide-react';
 import { Modal, ViewRow } from '@/app/components/ui/Modal';
 import { apiMessage } from '@/app/components/ui/PageParts';
 import { brDate } from '@/app/utils/date';
 import api from '@/app/api/api';
+import { mudar, useLista } from '@/app/api/dados';
+import { rotas } from '@/app/api/rotas';
 
 export interface PedidoRecebido {
   id_pedido: number;
@@ -36,27 +38,14 @@ export const situacaoTag = (status?: string | null) =>
 const hoje = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
 // "Responder pedidos": um cartão por pedido, com Entregar e Recusar.
-export default function PedidosResponder({ onRespondido }: { onRespondido?: () => void }) {
-  const [pedidos, setPedidos] = useState<PedidoRecebido[]>([]);
-  const [carregado, setCarregado] = useState(false);
+export default function PedidosResponder() {
+  const { lista: pedidos, carregando } = useLista<PedidoRecebido>(rotas.pedidosRecebidos);
+  const carregado = !carregando;
   const [mostrarRespondidos, setMostrarRespondidos] = useState(false);
   const [acao, setAcao] = useState<Acao | null>(null);
   const [dataEntrega, setDataEntrega] = useState(hoje());
   const [motivo, setMotivo] = useState('');
   const [enviando, setEnviando] = useState(false);
-
-  const carregar = useCallback(async () => {
-    try {
-      const { data } = await api.get('/pedido/recebidos');
-      setPedidos(Array.isArray(data) ? data : []);
-    } catch (error) {
-      console.error('Erro ao buscar pedidos para responder:', error);
-    } finally {
-      setCarregado(true);
-    }
-  }, []);
-
-  useEffect(() => { void carregar(); }, [carregar]);
 
   const abrir = (pedido: PedidoRecebido, tipo: Acao['tipo']) => { setAcao({ pedido, tipo }); setDataEntrega(hoje()); setMotivo(''); };
 
@@ -67,13 +56,13 @@ export default function PedidosResponder({ onRespondido }: { onRespondido?: () =
     if (acao.tipo === 'Recusado' && !motivo.trim()) return void toast.warn('Informe o motivo da recusa.', { position: 'top-center' });
     setEnviando(true);
     try {
-      await api.put(`/pedido/${acao.pedido.id_pedido}/responder`, acao.tipo === 'Entregue'
+      const resposta = acao.tipo === 'Entregue'
         ? { status_pedido: 'Entregue', data_entrega: dataEntrega }
-        : { status_pedido: 'Recusado', motivo_recusa: motivo.trim() });
+        : { status_pedido: 'Recusado', motivo_recusa: motivo.trim() };
+      await api.put(`/pedido/${acao.pedido.id_pedido}/responder`, resposta);
+      mudar<PedidoRecebido[]>(rotas.pedidosRecebidos, (l) => l.map((p) => (p.id_pedido === acao.pedido.id_pedido ? { ...p, ...resposta, respondido: true } : p)));
       toast.success(acao.tipo === 'Entregue' ? 'Pedido marcado como entregue.' : 'Pedido recusado.', { position: 'top-center', autoClose: 1500 });
       setAcao(null);
-      await carregar();
-      onRespondido?.();
     } catch (error) {
       toast.error(apiMessage(error, 'Não foi possível responder o pedido.'), { position: 'top-center', autoClose: 4000 });
     } finally {
