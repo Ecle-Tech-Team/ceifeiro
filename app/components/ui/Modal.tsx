@@ -3,7 +3,7 @@ import React, { useEffect, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { Trash2, X } from 'lucide-react';
 
-// Modal do sistema visual novo (classes .mx-* em styles/od.css).
+// Modal do sistema visual novo (classes .mx-* em styles/ceifeiro.css).
 // - Esc e clique fora fecham; a rolagem da página fica travada enquanto está aberto.
 // - sheet: no celular vira uma folha que sobe da parte de baixo (app do Ceifeiro).
 type ModalProps = {

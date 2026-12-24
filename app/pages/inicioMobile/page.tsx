@@ -64,15 +64,6 @@ export default function InicioMobile() {
         </div>
         <Mais href="/pages/pedidosMobile" />
       </div>
-
-      <div className="card" style={{ background: "#2D6A4F", borderColor: "#2D6A4F", color: "#fff" }}>
-        <h4 className="t1" style={{ fontSize: 20 }}>Acompanhe o Projeto</h4>
-        <p style={{ marginTop: 6, fontSize: 14, lineHeight: 1.4 }}>Siga-nos nas redes sociais e saiba mais sobre os próximos passos do Ceifeiro!</p>
-        <a href="https://www.instagram.com/obreirodigital/" target="_blank" rel="noopener noreferrer"
-          style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", marginTop: 14, minHeight: 44, padding: "0 20px", borderRadius: 12, background: "#fff", color: "#2D6A4F", fontSize: 15 }}>
-          Acesse Já
-        </a>
-      </div>
     </MobileShell>
   );
 }
