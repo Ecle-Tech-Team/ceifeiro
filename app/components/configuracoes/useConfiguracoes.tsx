@@ -9,6 +9,7 @@ import { apiMessage } from '@/app/components/ui/PageParts';
 import { ConfirmDialog, EditRow, Modal, ViewRow } from '@/app/components/ui/Modal';
 import { brDate, parseDateOnly } from '@/app/utils/date';
 import { TermosConteudo } from '@/app/components/auth/Termos';
+import { erroCnpj, mascaraCnpj, mesmoCnpj } from '@/app/utils/cnpj';
 import api from '@/app/api/api';
 import { avisarAbas } from '@/app/utils/sessao';
 import { esquecerTudo, obter } from '@/app/api/dados';
@@ -114,6 +115,8 @@ export function useConfiguracoes({ sheet = false }: { sheet?: boolean } = {}) {
     event.preventDefault();
     if (!rascunho) return;
     if (!rascunho.nome.trim()) return aviso('Informe o nome da igreja.');
+    // Um CNPJ antigo fora do padrão não impede de corrigir os outros dados.
+    if (!mesmoCnpj(rascunho.cnpj, igreja?.cnpj) && erroCnpj(rascunho.cnpj)) return aviso(erroCnpj(rascunho.cnpj));
     setEnviando(true);
     try {
       const corpo = { ...rascunho, nome: rascunho.nome.trim(), data_fundacao: rascunho.data_fundacao ? String(rascunho.data_fundacao).slice(0, 10) : null };
@@ -279,7 +282,7 @@ export function useConfiguracoes({ sheet = false }: { sheet?: boolean } = {}) {
                 <input id="dg-nome" className="ed-tit" maxLength={150} {...campo('nome')} />
                 <div className="ed-f"><span className="ed-l">Dados da igreja</span>
                   <div className="vw">
-                    <EditRow icon={Hash} label="CNPJ" htmlFor="dg-cnpj"><input id="dg-cnpj" className="ed-in" maxLength={18} {...campo('cnpj')} /></EditRow>
+                    <EditRow icon={Hash} label="CNPJ" htmlFor="dg-cnpj"><input id="dg-cnpj" className="ed-in" maxLength={18} autoCapitalize="characters" autoComplete="off" value={rascunho.cnpj ?? ''} onChange={(e) => { const v = mascaraCnpj(e.target.value); setRascunho((r) => (r ? { ...r, cnpj: v } : r)); }} /></EditRow>
                     <EditRow icon={Flag} label="Fundação" htmlFor="dg-fund"><input id="dg-fund" className="ed-in" type="date" {...campo('data_fundacao')} /></EditRow>
                     <EditRow icon={Church} label="Ministério" htmlFor="dg-min"><input id="dg-min" className="ed-in" maxLength={100} {...campo('ministerio')} /></EditRow>
                     <EditRow icon={Plus} label="Setor" htmlFor="dg-set"><input id="dg-set" className="ed-in" maxLength={50} {...campo('setor')} /></EditRow>
