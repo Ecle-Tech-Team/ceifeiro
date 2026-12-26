@@ -40,6 +40,9 @@ const ATUALIZAR = 5 * 60_000; // recarrega eventos e avisos a cada 5 min
 const MAX_AGENDA = 5;
 const MAX_AVISOS = 6;
 
+// Quanto maior o texto, menor a letra: "m" e "g" estão em .tv-* no ceifeiro.css.
+const tamanho = (texto: string, medio: number, grande: number) => (texto.length > grande ? "g" : texto.length > medio ? "m" : undefined);
+
 const daMatriz = (v?: 0 | 1 | boolean) => v === true || v === 1;
 const tagEvento = (ev: Evento) => (daMatriz(ev.is_global) ? ["tag tag-mat", "Evento da Matriz"] : ["tag tag-loc", "Evento Local"]);
 const tagAviso = (av: Aviso) => (av.tipo_aviso === "matriz" || daMatriz(av.is_global) ? ["tag tag-mat", "Aviso da Matriz"] : ["tag tag-loc", "Aviso Local"]);
@@ -139,7 +142,7 @@ export default function Apresentacao() {
         </div>
         <div className="tv-r">
           <span className="tv-sec">{secao}</span>
-          <Link href={fechar} className="tv-x" aria-label="Fechar apresentação"><X className="i" style={{ width: 28, height: 28 }} aria-hidden="true" /></Link>
+          <Link href={fechar} className="tv-x" aria-label="Fechar apresentação"><X className="i" aria-hidden="true" /></Link>
         </div>
       </header>
 
@@ -154,7 +157,7 @@ export default function Apresentacao() {
       ) : atual.tipo === "agenda" ? (
         <section className="tv-slide tv-agenda" aria-live="polite">
           <h1 className="tv-h1">Agenda da semana</h1>
-          <div className="tv-rows">
+          <div className="tv-rows" data-n={Math.min(eventos.length, MAX_AGENDA + 1)}>
             {eventos.slice(0, MAX_AGENDA).map((ev) => {
               const d = dateTile(ev.data_inicio);
               return (
@@ -167,7 +170,7 @@ export default function Apresentacao() {
                 </div>
               );
             })}
-            {eventos.length > MAX_AGENDA && <p className="tv-row-m">e mais {eventos.length - MAX_AGENDA} {eventos.length - MAX_AGENDA === 1 ? "evento" : "eventos"} nas próximas telas</p>}
+            {eventos.length > MAX_AGENDA && <p className="tv-mais">e mais {eventos.length - MAX_AGENDA} {eventos.length - MAX_AGENDA === 1 ? "evento" : "eventos"} nas próximas telas</p>}
           </div>
         </section>
       ) : atual.tipo === "evento" ? (
@@ -180,9 +183,9 @@ export default function Apresentacao() {
               <div className="dtile tv-dt"><b>{d.dia}</b><small>{d.mes}</small></div>
               <div className="tv-ev-b">
                 <div className="tv-chips"><span className={cls}>{rotulo}</span><span className="tv-pill">{untilLabel(ev.data_inicio, ev.data_fim)}</span></div>
-                <h1 className="tv-nome">{ev.nome}</h1>
-                <p className="tv-meta"><Clock className="i" aria-hidden="true" />{whenShort(ev.data_inicio, ev.horario_inicio, ev.data_fim, ev.horario_fim)}</p>
-                <p className="tv-meta"><MapPin className="i" aria-hidden="true" />{ev.local}</p>
+                <h1 className="tv-nome" data-tam={tamanho(ev.nome, 40, 80)}>{ev.nome}</h1>
+                <p className="tv-meta"><Clock className="i" aria-hidden="true" /><span>{whenShort(ev.data_inicio, ev.horario_inicio, ev.data_fim, ev.horario_fim)}</span></p>
+                <p className="tv-meta"><MapPin className="i" aria-hidden="true" /><span>{ev.local}</span></p>
               </div>
             </section>
           );
@@ -193,10 +196,9 @@ export default function Apresentacao() {
           const [cls, rotulo] = tagAviso(av);
           return (
             <section className="tv-slide tv-aviso" aria-live="polite">
-              <span className="tv-ico" aria-hidden="true"><IconeAviso /></span>
-              <span className={cls}>{rotulo}</span>
-              <h1 className="tv-av-t">{av.titulo}</h1>
-              <p className="tv-av-x">{av.conteudo}</p>
+              <div className="tv-chips"><span className="tv-ico" aria-hidden="true"><IconeAviso /></span><span className={cls}>{rotulo}</span></div>
+              <h1 className="tv-av-t" data-tam={tamanho(av.titulo, 50, 100)}>{av.titulo}</h1>
+              <p className="tv-av-x" data-tam={tamanho(av.conteudo, 160, 320)}>{av.conteudo}</p>
             </section>
           );
         })()
