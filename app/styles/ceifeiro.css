@@ -781,7 +781,9 @@ select.au-in{padding-right:12px}
   .ia-print .cp{width:210mm;height:297mm}
   .rl-lan tr{break-inside:avoid}
   .rl-lan thead{display:table-header-group}
-  .rl-kpis,.rl-cats > div{break-inside:avoid}
+  .rl-kpis,.rl-cats > div,.rl-tab tr,.rl-pts li{break-inside:avoid}
+  .rl-tab thead{display:table-header-group}
+  .rl-h2,.rl-tab thead{break-after:avoid}
   .rc-print .rc{width:210mm;height:148mm;border-radius:0;box-shadow:none;border-bottom:1px dashed #94a3b8}
   .ct-print .ct{border-radius:0;box-shadow:none;zoom:.8088}
   .ct-folha > h1{margin:0 0 3mm;font:700 14pt var(--font-poppins),sans-serif;color:#0f172a}
@@ -1318,3 +1320,79 @@ fieldset.inc legend{padding:0 6px}
 .orc-in .ed-in{text-align:right}
 .orc-tot{display:flex;justify-content:space-between;padding:12px 16px;border-radius:12px;background:#f5f7fa;font-weight:800;color:#0f172a}
 @media (max-width:480px){.orc-in{grid-template-columns:minmax(0,1fr) 120px}}
+
+/* Relatório da rede */
+.rr{display:flex;flex-direction:column;gap:24px;transition:opacity .15s}
+.rr.velho{opacity:.5}
+.rr-ig .ed-in{max-width:320px}
+.kpis.seis{grid-template-columns:repeat(3,minmax(0,1fr))}
+.bar.mar i{background:#2D6A4F}
+.fx-ico.av-am{background:#fff7e0;color:#8a5a00}
+.rr-pts{margin:10px 0 0;padding:0;list-style:none}
+.rr-pts li{display:grid;grid-template-columns:minmax(0,240px) minmax(0,1fr);gap:4px 16px;padding:12px 0;border-bottom:1px solid #f1f5f9;font-size:15px;color:#334155}
+.rr-pts li:last-child{border-bottom:0}
+.rr-pts li > div:only-child{grid-column:1 / -1}
+.rr-pts button{align-self:start}
+.rr-pts p + p{margin-top:4px}
+.rr-pts button,.rr-t tbody button{padding:0;border:0;background:none;font:inherit;font-weight:800;color:#0f172a;text-align:left}
+.rr-pts button:hover,.rr-t tbody button:hover{color:var(--marca);text-decoration:underline}
+.rr-tw{overflow-x:auto}
+.rr-t{width:100%;border-collapse:collapse;font-size:15px;color:var(--txt2);font-variant-numeric:tabular-nums}
+.rr-t th,.rr-t td{padding:12px 14px;border-bottom:1px solid #f1f5f9;text-align:left;white-space:nowrap}
+.rr-t .r{text-align:right}
+.rr-t thead th{padding-block:10px;border-bottom-color:#e2e8f0;font-size:13px;color:#64748b}
+.rr-t thead button{display:inline-flex;align-items:center;gap:4px;padding:4px 0;border:0;background:none;font:inherit;color:inherit}
+.rr-t thead button:hover{color:var(--marca)}
+.rr-t thead .i{width:16px;height:16px}
+.rr-t th:first-child{position:sticky;left:0;padding-left:0;background:#fff;color:#0f172a;white-space:normal;min-width:150px}
+.rr-t thead th:first-child{color:#64748b}
+.rr-t tbody small{display:block;margin-top:2px;font-size:13px;color:#64748b}
+.rr-t tfoot th,.rr-t tfoot td{border-top:2px solid #e2e8f0;border-bottom:0;font-weight:800;color:#0f172a}
+.rr-t td.st-er{color:#b42318}
+.rr-n{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:18px 24px;margin:16px 0 0}
+.rr-n dt{font-size:14px;color:#64748b}
+.rr-n dd{margin:2px 0 0;font:700 24px var(--font-poppins),sans-serif;color:#0f172a}
+.rr-n small{display:block;margin-top:2px;font:700 13px var(--font-nunito),sans-serif;color:#64748b}
+/* Colunas por mês: entradas/saídas e visitantes/cadastros (pares conferidos para daltonismo) */
+.gf-tr{min-height:40px;padding:8px 14px;font-size:14px}
+.gf-leg{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:12px;font-size:14px;color:#475569}
+.gf-leg span,.gf-d span{display:flex;align-items:center;gap:8px}
+.gf-leg i,.gf-d i{width:10px;height:10px;border-radius:3px;flex:none}
+.gf-ent{background:#15803d}.gf-sai{background:#dc2626}.gf-vis{background:#2563eb}.gf-cad{background:#D97706}
+.gf{display:flex;gap:10px;margin-top:16px}
+.gf-y{display:flex;flex-direction:column;justify-content:space-between;height:216px;margin:-8px 0;font-size:12px;line-height:16px;color:#64748b;text-align:right;white-space:nowrap}
+.gf-p{flex:1;min-width:0;display:flex;background:linear-gradient(#e2e8f0,#e2e8f0) 0 0/100% 1px no-repeat,linear-gradient(#e2e8f0,#e2e8f0) 0 100px/100% 1px no-repeat,linear-gradient(#cbd5e1,#cbd5e1) 0 199px/100% 1px no-repeat}
+.gf-m{position:relative;flex:1;min-width:0;border-radius:8px}
+.gf-m:hover,.gf-m:focus{background:#2D6A4F0d;outline:none}
+.gf-m:focus-visible{outline:2px solid var(--marca)}
+.gf-b{display:flex;align-items:flex-end;justify-content:center;gap:2px;height:200px;padding:0 2px}
+.gf-b i{flex:1;max-width:18px;border-radius:4px 4px 0 0}
+.gf-x{display:block;white-space:nowrap;padding:6px 0 4px;font-size:12px;line-height:16px;color:#64748b;text-align:center}
+.gf-x small{display:block;font-size:11px}
+.gf-d{position:absolute;bottom:calc(100% + 6px);left:50%;z-index:5;display:none;flex-direction:column;gap:6px;width:max-content;padding:10px 14px;border:1px solid #e2e8f0;border-radius:10px;background:#fff;box-shadow:0 10px 24px #0000001f;transform:translateX(-50%);font-size:13px;color:#475569;pointer-events:none}
+.gf-m.ini .gf-d{left:0;transform:none}
+.gf-m.fim .gf-d{left:auto;right:0;transform:none}
+.gf-m:hover .gf-d,.gf-m:focus .gf-d{display:flex}
+.gf-d strong{margin-left:auto;padding-left:14px;color:#0f172a}
+@media (max-width:1023px){
+  .kpis.seis{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+}
+@media (max-width:639px){
+  .kpis.seis .kpi{padding:14px}
+  .kpis.seis .kpi-v{font-size:18px}
+  .kpis.seis .kpi-l{font-size:14px;gap:6px}
+  .kpis.seis .kpi-s{font-size:13px}
+  .rr-pts li{grid-template-columns:1fr}
+  .rr-ig,.rr-ig .ed-in{width:100%;max-width:none}
+  .rr-t th:first-child{min-width:120px;max-width:140px}
+  .gf.muitos .gf-m:nth-child(even) .gf-x{visibility:hidden}
+  .gf.muitos .gf-x{margin:0 -8px}
+}
+/* Relatório da rede em PDF */
+.rl-tab{border:1px solid #e2e8f0}
+.rl-tab th{padding:8px 10px;background:#2D6A4F;color:#fff;font:600 11px var(--font-poppins),sans-serif;text-align:left;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.rl-tab td{padding:7px 10px;border-top:1px solid #f1f5f9;font-weight:600}
+.rl-tab td.r{white-space:nowrap}
+.rl-tab td.b,.rl-tab .tot td{font-weight:800;color:#0f172a}
+.rl-tab .tot td{border-top:2px solid #cbd5e1}
+.rl-pts{margin:0;padding-left:18px;font-weight:600;line-height:1.7}

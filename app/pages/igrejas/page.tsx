@@ -1,9 +1,10 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
+import Link from "next/link";
 import { format } from "date-fns";
 import { toast, ToastContainer } from "react-toastify";
-import { Building2, Church, Info, Map as MapIcon, MapPin, Plus, TriangleAlert, UserCheck, UserRound, Users } from "lucide-react";
+import { Building2, ChartColumn, Church, Info, Map as MapIcon, MapPin, Plus, TriangleAlert, UserCheck, UserRound, Users } from "lucide-react";
 
 import NovaFilialModal from "@/app/components/filiais/NovaFilialModal";
 import ConvitePastorModal from "@/app/components/filiais/ConvitePastorModal";
@@ -91,6 +92,7 @@ export default function Igrejas() {
       <div className="toolbar">
         <SearchBox value={busca} onChange={setBusca} placeholder="Pesquisar igrejas..." />
         <SortMenu options={SORTS} value={ordem} onChange={setOrdem} />
+        {pastorMatriz && igrejas.length > 1 && <Link href="/pages/relatorioRede" className="btn" style={{ minHeight: 48 }}><ChartColumn className="i s20" aria-hidden="true" />Relatório da rede</Link>}
         {pastorMatriz && <button type="button" className="btn-add" onClick={() => setNovaAberta(true)}><Plus className="i s20" aria-hidden="true" />Nova Igreja</button>}
       </div>
 

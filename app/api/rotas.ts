@@ -1,5 +1,6 @@
 // As leituras de cada tela, num lugar só: a tela usa daqui a mesma url que é buscada antes do toque.
 // undefined = a sessão ainda não foi lida (carregando); null = sem igreja, nada a buscar.
+import { periodo } from '../components/relatorio/periodo';
 import { ehDaMatriz, ehPastor, type Sessao } from '../utils/sessao';
 
 type S = Sessao | null;
@@ -35,6 +36,7 @@ export const rotas = {
   acesso: '/acesso',
   igrejas: (s: S) => (s ? (s.id_user ? `/igreja/subordinadasUser/${s.id_user}` : null) : undefined),
   filiais: '/igreja/filiais',
+  relatorioRede: (de: string, ate: string) => `/rede/relatorio/${de}/${ate}`,
   subordinadas: (s: S) => (s ? (s.cargo === 'Pastor Matriz' && s.id_igreja ? `/igreja/subordinadas/${s.id_igreja}` : null) : undefined),
   total: {
     membros: daIgreja((i) => `/membro/count/${i}`),
@@ -71,6 +73,7 @@ const LEITURAS: Record<string, (s: Sessao) => (string | null | undefined)[]> = {
   '/pages/estoque': (s) => [rotas.estoque(s)],
   '/pages/financeiro': (s) => pastor(s, [rotas.financas(s), rotas.saldo(s)]),
   '/pages/relatorio': (s) => pastor(s, [rotas.financas(s), rotas.igreja(s)]),
+  '/pages/relatorioRede': (s) => (s.cargo === 'Pastor Matriz' ? [rotas.relatorioRede(...periodo('doze'))] : []),
   '/pages/orcamento': (s) => pastor(s, [rotas.orcamento(anoDeHoje())]),
   '/pages/informe': (s) => pastor(s, [rotas.informes(anoDeHoje() - 1)]),
   '/pages/escalas': (s) => pastor(s, [rotas.escalas, rotas.membros(s)]),

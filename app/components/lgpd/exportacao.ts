@@ -97,7 +97,7 @@ export function abasDaIgreja(d: DadosIgreja, geradoEm = new Date()): Aba[] {
     aba('Membros', d.membros, [
       ['Nome', 34, campo('nome')], ['Celular', 18, campo('numero'), 'texto'], ['Nascimento', 14, (l) => dia(l.birth)], ['Departamento', 20, campo('departamento')],
       ['Novo convertido', 16, campo('novo_convertido')], ['Código', 12, campo('cod_membro'), 'texto'], ['Responsável', 28, campo('responsavel')],
-      ['Consentimento', 32, consentimento], ['Celular no app', 18, campo('app_celular'), 'texto'], ['No app desde', 17, (l) => momento(l.app_desde)],
+      ['Consentimento', 32, consentimento], ['Cadastrado em', 17, (l) => momento(l.criado_em ?? null)], ['Celular no app', 18, campo('app_celular'), 'texto'], ['No app desde', 17, (l) => momento(l.app_desde)],
       ['Último acesso ao app', 20, (l) => momento(l.app_ultimo_acesso)],
     ]),
     aba('Usuários do sistema', d.usuarios, [
@@ -186,7 +186,7 @@ export function abasDoMembro(d: DadosMembro, geradoEm = new Date()): Aba[] {
   const cadastro: [string, CelulaXlsx][] = [
     ['Igreja', texto(m.igreja)], ['Nome', texto(m.nome)], ['Código', texto(m.cod_membro)], ['Celular', texto(m.numero)], ['Nascimento', m.birth == null ? '' : dataBr(m.birth)],
     ['Novo convertido', texto(m.novo_convertido)], ['Departamento', texto(m.departamento)], ['Responsável', texto(m.responsavel)], ['Consentimento', consentimento(m)],
-    ['Usa o app', simNao(conta ? 1 : 0)],
+    ['Cadastrado em', momento(m.criado_em ?? null)], ['Usa o app', simNao(conta ? 1 : 0)],
     ...(conta ? [
       ['Celular no app', texto(conta.celular)], ['No app desde', momento(conta.criado_em)], ['Último acesso ao app', momento(conta.ultimo_acesso)], ['Termos do app aceitos em', momento(conta.termos_em)],
       ['Hinário preferido', nome('hinario', conta.hinario)], ['Notificações do app', simNao(conta.notificacoes)],
