@@ -3,7 +3,7 @@ import React, { useEffect, useState } from 'react';
 import Image from 'next/image';
 import { ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
-import { Bug, Church, History, KeyRound, LogOut, Mail, MessageCircle, ShieldCheck, UserRoundX } from 'lucide-react';
+import { Bug, Church, Download, History, KeyRound, LogOut, Mail, MessageCircle, ShieldCheck, UserRoundX } from 'lucide-react';
 
 import { MobileShell } from '@/app/components/mobile/MobileParts';
 import { useConfiguracoes } from '@/app/components/configuracoes/useConfiguracoes';
@@ -49,6 +49,7 @@ export default function ConfiguracoesMobile() {
         <button type="button" className="mopt" onClick={abrir.bug}><Bug className="i" aria-hidden="true" /><span>Relatar Bug<small>Descreva o seu bug</small></span></button>
         <button type="button" className="mopt dead" aria-disabled="true" title="Em breve"><MessageCircle className="i" aria-hidden="true" /><span>Solicitar Suporte<small>Em breve</small></span></button>
         <button type="button" className="mopt" onClick={abrir.termos}><ShieldCheck className="i" aria-hidden="true" /><span>Privacidade<small>Termos de privacidade</small></span></button>
+        {pastor && <button type="button" className="mopt" onClick={abrir.exportar}><Download className="i" aria-hidden="true" /><span>Exportar dados<small>Planilha com tudo da igreja</small></span></button>}
         {pastor && <button type="button" className="mopt" onClick={abrir.atividades}><History className="i" aria-hidden="true" /><span>Registro de atividades<small>Quem exportou ou apagou dados</small></span></button>}
         <button type="button" className="mopt red" onClick={abrir.apagar}><UserRoundX className="i" aria-hidden="true" /><span>Apagar Conta<small>Deletar sua conta</small></span></button>
       </div>

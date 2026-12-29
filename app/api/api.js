@@ -10,7 +10,7 @@ const api = axios.create({
 const PUBLIC_PAGES = ['/pages/login', '/pages/recuperarSenha', '/pages/cadastroIgreja', '/pages/cadastroPastor', '/pages/apresentacao'];
 
 // Envios que não mudam nada do que as telas mostram: não vale reler tudo por causa deles.
-const SEM_EFEITO = /^\/(cep|login|recuperarLogin|report|auditoria|convite\/validar|membro\/importar\/conferir)(\/|$)/;
+const SEM_EFEITO = /^\/(cep|login|recuperarLogin|report|auditoria|exportacao|convite\/validar|membro\/importar\/conferir)(\/|$)/;
 const mudaDados = config => !!config && (config.method || 'get').toLowerCase() !== 'get' && !SEM_EFEITO.test(config.url || '');
 
 usarCliente(url => api.get(url));
