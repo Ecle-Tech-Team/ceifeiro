@@ -2,8 +2,11 @@
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'react-toastify';
-import { Flag, Hash, KeyRound, Lock, LogOut, Mail, MapPin, Church, Pencil, Plus, UserRoundX } from 'lucide-react';
+import { Download, Flag, Hash, Info, KeyRound, Lock, LogOut, Mail, MapPin, Church, Pencil, Plus, UserRoundX } from 'lucide-react';
 import { Atividades, type Atividade } from '@/app/components/lgpd/Atividades';
+import { abasDaIgreja, arquivoDaIgreja, type DadosIgreja } from '@/app/components/lgpd/exportacao';
+import { hojeIso } from '@/app/components/lgpd/consentimento';
+import { baixar, gerarPlanilha } from '@/app/components/importacao/planilha';
 
 import { apiMessage } from '@/app/components/ui/PageParts';
 import { ConfirmDialog, EditRow, Modal, ViewRow } from '@/app/components/ui/Modal';
@@ -31,7 +34,7 @@ interface Igreja {
   id_matriz?: number | null;
 }
 
-type Tela = null | 'logout' | 'dados' | 'email' | 'emailOk' | 'senha' | 'senhaOk' | 'bug' | 'termos' | 'apagar' | 'apagarOk' | 'atividades';
+type Tela = null | 'logout' | 'dados' | 'email' | 'emailOk' | 'senha' | 'senhaOk' | 'bug' | 'termos' | 'apagar' | 'apagarOk' | 'atividades' | 'exportar';
 
 const MOTIVOS = ['Erro de navegação', 'Bug visual', 'Problema de cadastro', 'Erro nos dados', 'Outro'];
 const ok = (msg: string) => toast.success(msg, { position: 'top-center', autoClose: 1500 });
@@ -88,6 +91,25 @@ export function useConfiguracoes({ sheet = false }: { sheet?: boolean } = {}) {
     setTela('atividades');
     try { const { data } = await api.get('/auditoria'); setAtividades(Array.isArray(data) ? data : []); }
     catch (error) { setTela(null); erro(apiMessage(error, 'Não foi possível carregar o registro de atividades.')); }
+  };
+
+  // Todos os dados da igreja numa planilha (só pastor). A API confere a senha de novo.
+  const abrirExportar = () => { setSenhaAtual(''); setTela('exportar'); };
+  const exportarIgreja = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!senhaAtual) return aviso('Informe sua senha atual.');
+    setEnviando(true);
+    try {
+      const { data } = await api.post<DadosIgreja>('/exportacao', { senha_atual: senhaAtual });
+      baixar(gerarPlanilha(abasDaIgreja(data)), arquivoDaIgreja(String(data.igreja.nome ?? ''), hojeIso()));
+      setSenhaAtual('');
+      fechar();
+      ok('Planilha com os dados da igreja baixada.');
+    } catch (error) {
+      erro(apiMessage(error, 'Não foi possível exportar os dados. Tente novamente.'));
+    } finally {
+      setEnviando(false);
+    }
   };
 
   const encerrarSessao = async () => {
@@ -229,6 +251,7 @@ export function useConfiguracoes({ sheet = false }: { sheet?: boolean } = {}) {
     bug: abrirBug,
     termos: () => setTela('termos'),
     atividades: abrirAtividades,
+    exportar: abrirExportar,
     apagar: () => { setEmailConfirmacao(''); setTela('apagar'); },
   };
 
@@ -350,6 +373,17 @@ export function useConfiguracoes({ sheet = false }: { sheet?: boolean } = {}) {
           <div className="mx-f"><button type="button" className="btn ghost" onClick={fechar}>Cancelar</button><button type="submit" className="btn pri" disabled={enviando}>Enviar relatório</button></div>
         </Modal>
   
+        <Modal sheet={sheet} open={tela === 'exportar'} onClose={fechar} as="form" onSubmit={exportarIgreja} title="Exportar dados da igreja" subtitle="Uma planilha do Excel com tudo o que a igreja cadastrou no Ceifeiro.">
+          <div className="mx-b">
+            <p>Vem uma aba para cada parte: membros, visitantes, financeiro, eventos, escalas, estoque e as demais.{podeVerMatriz() && ' As filiais não entram: o pastor de cada uma exporta os dados dela.'}</p>
+            <div className="vw">
+              <EditRow icon={Lock} label="Senha atual" htmlFor="ex-s"><input id="ex-s" className="ed-in" type="password" autoComplete="current-password" placeholder="Para confirmar que é você" value={senhaAtual} onChange={(e) => setSenhaAtual(e.target.value)} /></EditRow>
+            </div>
+            <p className="mx-note"><Info className="i s20" aria-hidden="true" /><span>O arquivo tem dados pessoais e contribuições dos membros. Guarde em lugar seguro.</span></p>
+          </div>
+          <div className="mx-f"><button type="button" className="btn ghost" onClick={fechar}>Cancelar</button><button type="submit" className="btn pri" disabled={enviando}><Download className="i s18" aria-hidden="true" />{enviando ? 'Gerando planilha…' : 'Baixar planilha'}</button></div>
+        </Modal>
+
         <Modal sheet={sheet} size="lg" open={tela === 'atividades'} onClose={fechar} title="Registro de atividades" subtitle="Exportações, exclusões e envios com dados pessoais nos últimos 24 meses.">
           <div className="mx-b"><Atividades itens={atividades} /></div>
           <div className="mx-f"><button type="button" className="btn pri" onClick={fechar}>Fechar</button></div>

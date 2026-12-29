@@ -10,7 +10,9 @@ import CarteirinhaModal from "@/app/components/carteirinha/Carteirinha";
 import { apiMessage, Carregando, initials, PageShell, useAvisoDeFalha, Pager, SearchBox, SortMenu } from "@/app/components/ui/PageParts";
 import { birthday, brDate } from "@/app/utils/date";
 import { displayPhone, formatPhone, isValidPhone } from "@/app/utils/phone";
-import { baixarDadosMembro, CampoResponsavel, CamposConsentimento, hojeIso, menorDeIdade, textoConsentimento, type Forma } from "@/app/components/lgpd/consentimento";
+import { CampoResponsavel, CamposConsentimento, hojeIso, menorDeIdade, textoConsentimento, type Forma } from "@/app/components/lgpd/consentimento";
+import { abasDoMembro, nomeDeArquivo, type DadosMembro } from "@/app/components/lgpd/exportacao";
+import { baixar, gerarPlanilha } from "@/app/components/importacao/planilha";
 import api from "../../api/api";
 import { ajuste, atualizar, mudar, noToque, useLista } from "@/app/api/dados";
 import { rotas } from "@/app/api/rotas";
@@ -130,8 +132,8 @@ export default function Membros() {
     if (!sel) return;
     setExportando(true);
     try {
-      const { data } = await api.get(`/membro/${sel.id_membro}/dados`);
-      baixarDadosMembro(data);
+      const { data } = await api.get<DadosMembro>(`/membro/${sel.id_membro}/dados`);
+      baixar(gerarPlanilha(abasDoMembro(data)), `Dados de ${nomeDeArquivo(String(data.membro.nome ?? ""), "membro")}.xlsx`);
       toast.success("Planilha com os dados do membro baixada.", toastConfig);
     } catch (error) {
       toast.error(apiMessage(error, "Não foi possível exportar os dados."), toastConfig);
