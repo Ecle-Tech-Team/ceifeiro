@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  Sistema de gestão para igrejas: a matriz enxerga a rede, e cada filial cuida do que é seu.
+  Sistema de gestão para igrejas: a matriz organiza a rede, e cada filial cuida do que é seu.
 </p>
 
 <p align="center">
@@ -27,7 +27,7 @@ Este repositório é o **site**. A API fica em [`ceifeiro-api`](https://github.c
 | **Agenda** | Eventos, avisos, escalas dos cultos e visitas entre igrejas (Congregar) |
 | **Financeiro** | Entradas e saídas, recibo, orçamento, relatório e informe anual de contribuições |
 | **Estoque e pedidos** | Produtos com validade e pedidos da filial respondidos pela matriz |
-| **Rede** | Cadastro de filiais e convite do pastor por link |
+| **Rede** | Cadastro de filiais, convite do pastor por link e totais de cada igreja |
 | **App do membro** | Agenda, avisos, hinário, favoritos, playlists e grupo de louvor com cifra |
 | **Telão** | Agenda e avisos da semana na TV da igreja |
 
@@ -35,7 +35,7 @@ Este repositório é o **site**. A API fica em [`ceifeiro-api`](https://github.c
 
 | Perfil | Onde entra | O que vê |
 | --- | --- | --- |
-| Pastor Matriz | Painel no computador | A própria igreja, as filiais e a assinatura |
+| Pastor Matriz | Painel no computador | A própria igreja, os totais das filiais e a assinatura |
 | Pastor | Painel no computador | A própria igreja, inclusive o financeiro |
 | Ceifeiro e Ceifeiro Matriz | Telas de celular | Eventos, avisos, visitantes, pedidos e as próprias escalas |
 | Membro | App (`/pages/entrarApp`) | Só os próprios dados, a agenda e os hinos |
