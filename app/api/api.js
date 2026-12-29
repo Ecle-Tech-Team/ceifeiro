@@ -44,21 +44,6 @@ api.interceptors.response.use(
   }
 );
 
-export const fetchMembrosPorIgreja = async (id_igreja) => {
-  const res = await api.get(`/membro/matriz/${id_igreja}`);
-  return res.data;
-};
-
-export const fetchCeifeirosPorIgreja = async (id_igreja) => {
-  const res = await api.get(`/cadastro/matriz/${id_igreja}`);
-  return res.data;
-};
-
-export const fetchDepartamentosPorIgreja = async (id_igreja) => {
-  const res = await api.get(`/departamento/matriz/${id_igreja}`);
-  return res.data;
-};
-
 export const moverPessoa = async (tipo, id, nova_igreja_id) => {
   const endpoint = tipo === "membro" ? "/mover/membro" : "/mover/cadastro";
 

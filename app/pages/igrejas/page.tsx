@@ -3,14 +3,12 @@
 import React, { useMemo, useState } from "react";
 import { format } from "date-fns";
 import { toast, ToastContainer } from "react-toastify";
-import { Church, Map as MapIcon, MapPin, Plus, TriangleAlert, UserRound } from "lucide-react";
+import { Building2, Church, Info, Map as MapIcon, MapPin, Plus, TriangleAlert, UserCheck, UserRound, Users } from "lucide-react";
 
 import NovaFilialModal from "@/app/components/filiais/NovaFilialModal";
 import ConvitePastorModal from "@/app/components/filiais/ConvitePastorModal";
 import { Modal, ViewRow } from "@/app/components/ui/Modal";
 import { initials, PageShell, SearchBox, SortMenu, Carregando } from "@/app/components/ui/PageParts";
-import { brDate } from "@/app/utils/date";
-import { displayPhone } from "@/app/utils/phone";
 import { useLista } from "@/app/api/dados";
 import { rotas } from "@/app/api/rotas";
 import { useSessao } from "@/app/utils/sessao";
@@ -18,21 +16,11 @@ import { useSessao } from "@/app/utils/sessao";
 import "react-toastify/dist/ReactToastify.css";
 
 interface Igreja { id_igreja: number; nome: string; cnpj: string; data_fundacao: string; ministerio: string; setor: string; cep: string; endereco: string; bairro: string; cidade: string; id_matriz: number | null }
-interface Situacao { id_igreja: number; total_pastores: number; pastor_nome: string | null; convite_expira_em: string | null }
+interface Situacao { id_igreja: number; total_membros: number; total_ceifeiros: number; total_departamentos: number; total_pastores: number; pastor_nome: string | null; convite_expira_em: string | null }
 type Sort = "nome" | "cidade" | "recent";
-type Aba = "membros" | "ceifeiros" | "departamentos";
 
 const SORTS: [Sort, string][] = [["nome", "Nome A-Z"], ["cidade", "Cidade"], ["recent", "Adicionadas recentemente"]];
-const ABAS: [Aba, string][] = [["membros", "Membros"], ["ceifeiros", "Ceifeiros"], ["departamentos", "Departamentos"]];
-const COLS = { membros: ["Nome", "Código", "Celular", "Nascimento"], ceifeiros: ["Nome", "Email", "Cargo", "Nascimento"], departamentos: ["Nome", "Fundação", "Congresso", "Membros"] };
-const ROTAS = { membros: "/membro/matriz/", ceifeiros: "/cadastro/matriz/", departamentos: "/departamento/matriz/" };
-
-type Linha = Record<string, string | number | null>;
-const linhaDe = (aba: Aba, r: Linha): string[] => aba === "membros"
-  ? [String(r.nome ?? ""), String(r.cod_membro ?? ""), displayPhone(r.numero as string) || "—", brDate(r.birth as string)]
-  : aba === "ceifeiros"
-    ? [String(r.nome ?? ""), String(r.email ?? ""), String(r.cargo ?? ""), brDate(r.birth as string)]
-    : [String(r.nome ?? ""), brDate(r.birth as string) || "—", brDate(r.data_congresso as string) || "—", r.qtd_membros != null ? String(r.qtd_membros) : "—"];
+const total = (n?: number) => (n == null ? "—" : n.toLocaleString("pt-BR"));
 
 export default function Igrejas() {
   const sessao = useSessao();
@@ -43,9 +31,7 @@ export default function Igrejas() {
   const [ordem, setOrdem] = useState<Sort>("nome");
 
   const [sel, setSel] = useState<Igreja | null>(null);
-  const [aba, setAba] = useState<Aba>("membros");
-  // Dados da aba aberta nos detalhes.
-  const { lista: linhas, carregando: buscandoLinhas } = useLista<Linha>(sel ? `${ROTAS[aba]}${sel.id_igreja}` : null);
+  const totais = sel ? situacao[sel.id_igreja] : undefined;
   const [novaAberta, setNovaAberta] = useState(false);
   const [convite, setConvite] = useState<{ id_igreja: number; nome: string; nova?: boolean } | null>(null);
 
@@ -70,7 +56,7 @@ export default function Igrejas() {
       titleLinks={[{ label: "Membros", href: "/pages/membros" }, { label: "Ceifeiros", href: "/pages/ceifeiros" }, { label: "Departamentos", href: "/pages/departamentos" }]}
       after={(
         <>
-          <Modal open={!!sel} onClose={() => setSel(null)} size="wide" title="Detalhes da igreja" subtitle={sel ? `CNPJ ${sel.cnpj}` : ""}>
+          <Modal open={!!sel} onClose={() => setSel(null)} size="lg" title="Detalhes da igreja" subtitle={sel ? `CNPJ ${sel.cnpj}` : ""}>
             {sel && (
               <div className="mx-b">
                 <div className="pf"><span className="av" aria-hidden="true"><Church className="i" /></span><div><h3 className="xc-tit">{sel.nome}</h3><span className={sel.id_matriz == null ? "tag tag-mat" : "tag tag-loc"}>{sel.id_matriz == null ? "Matriz" : "Filial"}</span></div></div>
@@ -79,21 +65,12 @@ export default function Igrejas() {
                   <ViewRow icon={MapPin} label="Local">{sel.bairro} · {sel.cidade}</ViewRow>
                   <ViewRow icon={MapIcon} label="Setor">{sel.setor || "—"}</ViewRow>
                 </div>
-                <div className="tabs" role="tablist" aria-label="Dados da igreja">
-                  {ABAS.map(([k, label]) => <button key={k} type="button" role="tab" className={aba === k ? "on" : ""} aria-selected={aba === k} onClick={() => setAba(k)}>{label}</button>)}
+                <div className="vw cols">
+                  <ViewRow icon={Users} label="Membros">{total(totais?.total_membros)}</ViewRow>
+                  <ViewRow icon={UserCheck} label="Ceifeiros">{total(totais?.total_ceifeiros)}</ViewRow>
+                  <ViewRow icon={Building2} label="Departamentos">{total(totais?.total_departamentos)}</ViewRow>
                 </div>
-                <div className="tbl-wrap">
-                  <div className="dt" style={{ minWidth: 560 }}>
-                    <div className="dt-h" style={{ gridTemplateColumns: "repeat(4, minmax(0, 1fr))" }}>{COLS[aba].map((c) => <span key={c}>{c}</span>)}</div>
-                    {buscandoLinhas && <p className="empty">Carregando...</p>}
-                    {!buscandoLinhas && linhas.length === 0 && <p className="empty">Nada cadastrado.</p>}
-                    {linhas.map((r, idx) => (
-                      <div key={idx} className="dt-r" style={{ gridTemplateColumns: "repeat(4, minmax(0, 1fr))" }}>
-                        {linhaDe(aba, r).map((v, j) => <span key={j} data-label={COLS[aba][j]}>{v}</span>)}
-                      </div>
-                    ))}
-                  </div>
-                </div>
+                {sel.id_matriz != null && <p className="mx-note"><Info className="i s20" aria-hidden="true" /><span>A lista de pessoas fica só com esta igreja.</span></p>}
               </div>
             )}
           </Modal>
@@ -130,7 +107,7 @@ export default function Igrejas() {
             const ehMatriz = i.id_matriz == null;
             return (
               <article key={i.id_igreja} className="card lc">
-                <button type="button" className="hit" aria-label={`Ver ${i.nome}`} onClick={() => { setAba("membros"); setSel(i); }} />
+                <button type="button" className="hit" aria-label={`Ver ${i.nome}`} onClick={() => setSel(i)} />
                 <div className="lc-top">
                   <span className="av" aria-hidden="true"><Church className="i" /></span>
                   <span className={ehMatriz ? "tag tag-mat" : "tag tag-loc"}>{ehMatriz ? "Matriz" : `Filial${i.setor ? ` · ${i.setor}` : ""}`}</span>
