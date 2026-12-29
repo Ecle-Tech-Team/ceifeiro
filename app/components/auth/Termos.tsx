@@ -1,7 +1,7 @@
 // Termos de uso, política de privacidade e contrato de tratamento de dados (Configurações e cadastro).
 // Ao mudar o texto, suba TERMOS_VERSAO: a versão aceita fica gravada na igreja.
 // Revisão jurídica pendente (docs/LGPD.md, itens ⚖).
-export const TERMOS_VERSAO = "2026-12";
+export const TERMOS_VERSAO = "2026-12-29";
 
 // E-mail do encarregado de dados (DPO). Enquanto não houver, o contato é pelo suporte do sistema.
 const CONTATO = process.env.NEXT_PUBLIC_CONTATO_PRIVACIDADE;
@@ -29,6 +29,7 @@ export function TermosConteudo() {
         <li>envio de e-mails do sistema (recuperação de senha e convites);</li>
         <li>Asaas, para a cobrança da assinatura.</li>
       </ul>
+      <p><b>Entre igrejas da mesma rede</b>, o pastor da matriz vê o cadastro da filial, o nome do pastor e os totais dela: quantas pessoas, visitantes e atividades, e as entradas e saídas por mês e por categoria. Não vê lançamentos, descrições nem o nome de membros, visitantes e contribuintes.</p>
       <p>Recibos e informes enviados pelo WhatsApp saem do celular de quem envia, pela conta dele. Antes de enviar, confira o número: o texto leva valores de contribuição.</p>
       <p>Os dados também podem ser entregues a autoridades quando a lei obrigar.</p>
 

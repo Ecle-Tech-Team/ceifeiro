@@ -29,6 +29,6 @@ export function Atividades({ itens }: { itens: Atividade[] | null }) {
 }
 
 // Exportações feitas no navegador (relatório, informes em PDF) ficam no registro. Falha aqui não atrapalha a exportação.
-export function registrarAtividade(acao: "relatorio.exportar" | "informes.baixar", detalhe?: string) {
+export function registrarAtividade(acao: "relatorio.exportar" | "rede.exportar" | "informes.baixar", detalhe?: string) {
   void import("@/app/api/api").then(({ default: api }) => api.post("/auditoria", { acao, detalhe })).catch(() => {});
 }

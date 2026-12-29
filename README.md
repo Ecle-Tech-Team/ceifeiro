@@ -27,7 +27,7 @@ Este repositório é o **site**. A API fica em [`ceifeiro-api`](https://github.c
 | **Agenda** | Eventos, avisos, escalas dos cultos e visitas entre igrejas (Congregar) |
 | **Financeiro** | Entradas e saídas, recibo, orçamento, relatório e informe anual de contribuições |
 | **Estoque e pedidos** | Produtos com validade e pedidos da filial respondidos pela matriz |
-| **Rede** | Cadastro de filiais, convite do pastor por link e totais de cada igreja |
+| **Rede** | Cadastro de filiais, convite do pastor por link e relatório da rede, com os totais de cada igreja |
 | **App do membro** | Agenda, avisos, hinário, favoritos, playlists e grupo de louvor com cifra |
 | **Telão** | Agenda e avisos da semana na TV da igreja |
 

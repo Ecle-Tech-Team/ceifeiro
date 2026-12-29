@@ -1,11 +1,15 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { ArrowDownLeft, ArrowUpRight, Download, Lock, Scale } from "lucide-react";
+import Link from "next/link";
+import { ArrowDownLeft, ArrowUpRight, Church, Download, Info, Lock, Scale } from "lucide-react";
 
+import { useAssinatura } from "@/app/components/assinatura/AssinaturaAviso";
+import { Categorias } from "@/app/components/relatorio/Barras";
 import ExportarRelatorio, { type Lancamento } from "@/app/components/relatorio/Exportar";
+import { FiltroPeriodo, usePeriodo } from "@/app/components/relatorio/FiltroPeriodo";
+import { fatias } from "@/app/components/relatorio/fatias";
 import { PageShell } from "@/app/components/ui/PageParts";
-import { brDate } from "@/app/utils/date";
 import { brl, cents } from "@/app/utils/money";
 import { useDados, useLista } from "@/app/api/dados";
 import { statusDe } from "@/app/api/fila";
@@ -13,44 +17,7 @@ import { rotas } from "@/app/api/rotas";
 import { useSessao } from "@/app/utils/sessao";
 
 type Entry = Lancamento;
-type Per = "mes" | "ant" | "ano" | "custom";
-
-const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-function periodo(per: Exclude<Per, "custom">): [string, string] {
-  const h = new Date();
-  if (per === "mes") return [iso(new Date(h.getFullYear(), h.getMonth(), 1)), iso(new Date(h.getFullYear(), h.getMonth() + 1, 0))];
-  if (per === "ant") return [iso(new Date(h.getFullYear(), h.getMonth() - 1, 1)), iso(new Date(h.getFullYear(), h.getMonth(), 0))];
-  return [`${h.getFullYear()}-01-01`, `${h.getFullYear()}-12-31`];
-}
-const PRESETS: [Per, string][] = [["mes", "Este mês"], ["ant", "Mês passado"], ["ano", "Este ano"], ["custom", "Personalizado"]];
-
-// Lista de categorias da maior para a menor, com a fatia de cada uma no total.
-function porCategoria(lista: Entry[]) {
-  const mapa = new Map<string, bigint>();
-  for (const e of lista) mapa.set(e.categoria, (mapa.get(e.categoria) || 0n) + cents(e.valor));
-  const total = [...mapa.values()].reduce((a, b) => a + b, 0n);
-  return [...mapa.entries()]
-    .sort((a, b) => (b[1] > a[1] ? 1 : b[1] < a[1] ? -1 : 0))
-    .map(([nome, v]) => ({ nome, v, pct: total > 0n ? `${Math.round(Number((v * 1000n) / total) / 10)}%` : "0%" }));
-}
-
-function Categorias({ titulo, tipo, itens }: { titulo: string; tipo: "in" | "out"; itens: ReturnType<typeof porCategoria> }) {
-  const Icon = tipo === "in" ? ArrowDownLeft : ArrowUpRight;
-  return (
-    <section className="card" style={{ padding: 22 }} aria-label={titulo}>
-      <h2 className="sec-t"><span className={`fx-ico ${tipo}`} aria-hidden="true"><Icon className="i" /></span>{titulo}</h2>
-      <div style={{ marginTop: 8 }}>
-        {itens.length === 0 && <p className="list-n" style={{ padding: "14px 0" }}>{tipo === "in" ? "Nenhuma entrada no período." : "Nenhuma saída no período."}</p>}
-        {itens.map((c) => (
-          <div key={c.nome} className="cat">
-            <div className="cat-h"><span>{c.nome}</span><span><b>{brl(c.v)}</b><span className="cat-p">{c.pct}</span></span></div>
-            <div className={`bar${tipo === "out" ? " neg" : ""}`} aria-hidden="true"><i style={{ width: c.pct }} /></div>
-          </div>
-        ))}
-      </div>
-    </section>
-  );
-}
+const porCategoria = (lista: Entry[]) => fatias(lista.map((e) => [e.categoria, cents(e.valor)] as const));
 
 export default function Relatorio() {
   const sessao = useSessao();
@@ -58,15 +25,10 @@ export default function Relatorio() {
   const estado = statusDe(erro) === 403 ? "sem-acesso" : erro ? "erro" : carregando ? "carregando" : "ok";
   const igrejaNome = useDados<{ nome?: string }>(rotas.igreja(sessao)).dados?.nome ?? "";
   const emitidoPor = sessao?.nome ?? "";
-  const [per, setPer] = useState<Per>("mes");
-  const [de, setDe] = useState(periodo("mes")[0]);
-  const [ate, setAte] = useState(periodo("mes")[1]);
+  const temFiliais = !!useAssinatura()?.uso?.filiais;
+  const p = usePeriodo("mes");
+  const { de, ate } = p;
   const [exportando, setExportando] = useState(false);
-
-  const escolher = (p: Per) => {
-    setPer(p);
-    if (p !== "custom") { const [a, b] = periodo(p); setDe(a); setAte(b); }
-  };
 
   const resumo = useMemo(() => {
     const noPeriodo = entries.filter((e) => { const d = String(e.data).slice(0, 10); return (!de || d >= de) && (!ate || d <= ate); });
@@ -82,15 +44,18 @@ export default function Relatorio() {
       crumbs={[{ label: "Início", href: "/pages/inicio" }, { label: "Financeiro", href: "/pages/financeiro" }, { label: "Relatório" }]}
       title="Relatório financeiro"
       titleAside={estado === "sem-acesso" ? undefined : (
-        <button type="button" className="btn" style={{ minHeight: 48 }} disabled={estado !== "ok" || resumo.vazio} onClick={() => setExportando(true)}>
-          <Download className="i s20" aria-hidden="true" />Exportar
-        </button>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 12 }}>
+          {sessao?.cargo === "Pastor Matriz" && temFiliais && <Link href="/pages/relatorioRede" className="btn" style={{ minHeight: 48 }}><Church className="i s20" aria-hidden="true" />Relatório da rede</Link>}
+          <button type="button" className="btn" style={{ minHeight: 48 }} disabled={estado !== "ok" || resumo.vazio} onClick={() => setExportando(true)}>
+            <Download className="i s20" aria-hidden="true" />Exportar
+          </button>
+        </div>
       )}
       after={estado === "ok" && !resumo.vazio ? (
         <ExportarRelatorio
           open={exportando}
           onClose={() => setExportando(false)}
-          dados={{ igreja: igrejaNome, emitidoPor, perNome: PRESETS.find(([k]) => k === per)?.[1] ?? "", de, ate, ent: resumo.ent, sai: resumo.sai, catsE: resumo.catsE, catsS: resumo.catsS, lancamentos: resumo.lancamentos }}
+          dados={{ igreja: igrejaNome, emitidoPor, perNome: p.nome, de, ate, ent: resumo.ent, sai: resumo.sai, catsE: resumo.catsE, catsS: resumo.catsS, lancamentos: resumo.lancamentos }}
         />
       ) : undefined}
     >
@@ -102,19 +67,7 @@ export default function Relatorio() {
         <div className="card empty" role="alert">Não foi possível carregar o relatório. Tente novamente.</div>
       ) : (
         <>
-          <div className="per">
-            <div className="tabs" role="tablist" aria-label="Período" style={{ background: "#EFEADF" }}>
-              {PRESETS.map(([k, label]) => <button key={k} type="button" role="tab" className={per === k ? "on" : ""} aria-selected={per === k} onClick={() => escolher(k)}>{label}</button>)}
-            </div>
-            {per === "custom" ? (
-              <div className="per-d">
-                <label htmlFor="rp-de">De</label><input id="rp-de" className="ed-in" type="date" value={de} onChange={(e) => setDe(e.target.value)} />
-                <label htmlFor="rp-ate">Até</label><input id="rp-ate" className="ed-in" type="date" value={ate} min={de || undefined} onChange={(e) => setAte(e.target.value)} />
-              </div>
-            ) : (
-              <span className="list-n">{brDate(de)} – {brDate(ate)}</span>
-            )}
-          </div>
+          <FiltroPeriodo opcoes={["mes", "ant", "ano", "custom"]} p={p} />
 
           <div className="kpis">
             <div className="card kpi ent"><p className="kpi-l"><ArrowDownLeft className="i" aria-hidden="true" />Entradas</p><p className="kpi-v">{brl(resumo.ent)}</p></div>
@@ -128,10 +81,12 @@ export default function Relatorio() {
             <div className="card empty"><h3 className="t1" style={{ fontSize: 20, color: "#1f2937" }}>Nenhum lançamento neste período</h3><p style={{ marginTop: 6 }}>Escolha outro período para ver o resumo.</p></div>
           ) : (
             <div className="grid2">
-              <Categorias titulo="Entradas por categoria" tipo="in" itens={resumo.catsE} />
-              <Categorias titulo="Saídas por categoria" tipo="out" itens={resumo.catsS} />
+              <Categorias tipo="Entrada" itens={resumo.catsE} />
+              <Categorias tipo="Saída" itens={resumo.catsS} />
             </div>
           )}
+
+          {sessao?.id_matriz && <p className="mx-note"><Info className="i s20" aria-hidden="true" /><span>O pastor da matriz vê os totais do financeiro da sua igreja, por mês e por categoria. Lançamentos, descrições e nomes ficam só com vocês.</span></p>}
         </>
       )}
     </PageShell>
