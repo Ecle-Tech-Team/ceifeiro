@@ -1396,3 +1396,19 @@ fieldset.inc legend{padding:0 6px}
 .rl-tab td.b,.rl-tab .tot td{font-weight:800;color:#0f172a}
 .rl-tab .tot td{border-top:2px solid #cbd5e1}
 .rl-pts{margin:0;padding-left:18px;font-weight:600;line-height:1.7}
+
+/* Ficha do membro */
+.vw-t{display:flex;align-items:baseline;gap:8px;margin:2px 0 -10px;font:700 15px var(--font-poppins),sans-serif;color:#0f172a}
+.vw-t small{font:700 13px var(--font-nunito),sans-serif;color:#64748b}
+.mx-note.amar{background:#fff7e0;color:#6b4600}
+.mb-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.mb-tags:empty{display:none}
+/* Credencial de obreiro: mesmo cartão, com a cor da credencial */
+.ct.cred .ct-top{background:#16382A}
+.ct.cred .ct-base{background:#C9A227}
+.ct.cred .ct-ini{background:#F7F1DC;color:#6b5310}
+.ct-cargo b{font:700 17px var(--font-poppins),sans-serif;color:#16382A}
+.ct.verso.cred{border-top:6px solid #C9A227;padding-top:14px}
+.ct.cred .ct-box{grid-template-columns:repeat(auto-fit,minmax(90px,1fr))}
+.ct.cred .ct-box > div{padding:8px 10px;min-width:0}
+.ct.cred .ct-box b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}

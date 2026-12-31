@@ -7,6 +7,8 @@ import { AlertCircle, Cake, CalendarDays, Check, Hash, MessageCircle, Phone, Plu
 import { NovoVisitante } from "@/app/components/visitantes/NovoVisitante";
 import { CampoResponsavel, CamposConsentimento, hojeIso, menorDeIdade, type Forma } from "@/app/components/lgpd/consentimento";
 import { whatsapp } from "@/app/components/recibo/Recibo";
+import { AvisoDuplicado, CampoVinculo } from "@/app/components/membro/CamposFicha";
+import { dadosDaFicha, duplicadoDe, fichaVazia, type Duplicado, type Vinculo } from "@/app/components/membro/ficha";
 import { EditRow, Modal, ViewRow } from "@/app/components/ui/Modal";
 import { apiMessage, PageShell, SearchBox } from "@/app/components/ui/PageParts";
 import { brDate } from "@/app/utils/date";
@@ -52,7 +54,7 @@ function historico(v: Visitante) {
 
 const responsavel = (v: Visitante) => [...v.contatos].reverse().find((c) => c.autor)?.autor ?? "Ninguém ainda";
 
-type FormMembro = { cod: string; nome: string; tel: string; nasc: string; novo: "Sim" | "Não"; forma: Forma | ""; em: string; resp: string };
+type FormMembro = { vinculo: Vinculo; cod: string; nome: string; tel: string; nasc: string; novo: "Sim" | "Não"; forma: Forma | ""; em: string; resp: string };
 
 export default function Visitantes() {
   const { dados: lista, erro: falha } = useDados<Visitante[]>(rotas.acompanhamento);
@@ -63,6 +65,7 @@ export default function Visitantes() {
   const [contato, setContato] = useState<{ tipo: Exclude<TipoContato, "voltou" | "membro">; nota: string; voltou: boolean } | null>(null);
   const [salvando, setSalvando] = useState(false);
   const [membro, setMembro] = useState<FormMembro | null>(null);
+  const [duplicado, setDuplicado] = useState<Duplicado | null>(null);
   const hoje = hojeIso();
 
   const todos = useMemo(() => lista ?? [], [lista]);
@@ -92,14 +95,16 @@ export default function Visitantes() {
 
   function abrirMembro() {
     if (!atual) return;
-    setMembro({ cod: "", nome: atual.nome, tel: formatPhone(atual.celular), nasc: "", novo: atual.cristao === "Sim" ? "Não" : "Sim", forma: "", em: hoje, resp: "" });
+    setDuplicado(null);
+    // Quem ainda não é cristão entra como congregado: o batismo vem depois.
+    setMembro({ vinculo: atual.cristao === "Sim" ? "membro" : "congregado", cod: "", nome: atual.nome, tel: formatPhone(atual.celular), nasc: "", novo: atual.cristao === "Sim" ? "Não" : "Sim", forma: "", em: hoje, resp: "" });
   }
 
   async function salvarMembro(event?: React.FormEvent) {
     event?.preventDefault();
     if (!atual || !membro) return;
     const aviso = (m: string) => void toast.warn(m, toastConfig);
-    if (!membro.nome.trim() || !membro.cod.trim() || !membro.nasc) return aviso("Preencha nome, código e nascimento.");
+    if (!membro.nome.trim() || !membro.nasc) return aviso("Preencha nome e nascimento.");
     if (membro.tel.trim() && !isValidPhone(membro.tel)) return aviso("Celular inválido. Use DDD + número, por exemplo (11) 98765-4321.");
     if (!membro.forma || !membro.em) return aviso("Registre como a pessoa consentiu com o uso dos dados como membro.");
     if (menorDeIdade(membro.nasc) && !membro.resp.trim()) return aviso("Menor de 12 anos: informe o responsável que autorizou.");
@@ -108,10 +113,13 @@ export default function Visitantes() {
       await api.post("/membro", {
         cod_membro: membro.cod.trim(), nome: membro.nome.trim(), numero: membro.tel.trim(), birth: membro.nasc, novo_convertido: membro.novo, id_departamento: null,
         consentimento_em: membro.em, consentimento_forma: membro.forma, responsavel: membro.resp.trim() || null, id_visitante: atual.id_visitante,
+        ...dadosDaFicha(fichaVazia(membro.vinculo), hoje), confirmar_duplicado: !!duplicado,
       });
       setMembro(null);
       toast.success(`${primeiroNome(membro.nome)} agora está em Membros`, toastConfig);
     } catch (e) {
+      const igual = duplicadoDe(e);
+      if (igual) { setDuplicado(igual); return; }
       toast.error(apiMessage(e, "Não foi possível cadastrar o membro."), toastConfig);
     } finally { setSalvando(false); }
   }
@@ -119,7 +127,7 @@ export default function Visitantes() {
   const alerta = atrasados.length === 1
     ? `${atrasados[0].nome} visitou há ${semContato(atrasados[0], hoje)} dias e ainda não recebeu contato.`
     : `${atrasados.length} visitantes estão há mais de uma semana sem contato.`;
-  const campoM = (k: keyof FormMembro) => (e: React.ChangeEvent<HTMLInputElement>) => setMembro((m) => m && { ...m, [k]: k === "tel" ? formatPhone(e.target.value) : e.target.value });
+  const campoM = (k: keyof FormMembro) => (e: React.ChangeEvent<HTMLInputElement>) => { if (k === "nome" || k === "nasc") setDuplicado(null); setMembro((m) => m && { ...m, [k]: k === "tel" ? formatPhone(e.target.value) : e.target.value }); };
 
   return (
     <PageShell
@@ -183,7 +191,8 @@ export default function Visitantes() {
                   <label className="sr" htmlFor="vm-nome">Nome</label>
                   <input id="vm-nome" className="ed-tit" maxLength={150} value={membro.nome} onChange={campoM("nome")} />
                   <div className="vw">
-                    <EditRow icon={Hash} label="Código" htmlFor="vm-cod"><input id="vm-cod" className="ed-in" maxLength={16} placeholder="Código do membro" value={membro.cod} onChange={campoM("cod")} /></EditRow>
+                    <CampoVinculo id="vm" ficha={fichaVazia(membro.vinculo)} onChange={({ vinculo }) => vinculo && setMembro({ ...membro, vinculo })} />
+                    <EditRow icon={Hash} label="Código" htmlFor="vm-cod"><input id="vm-cod" className="ed-in" maxLength={16} placeholder="Automático, se ficar em branco" value={membro.cod} onChange={campoM("cod")} /></EditRow>
                     <EditRow icon={Phone} label="Celular" htmlFor="vm-tel"><input id="vm-tel" className="ed-in" type="tel" inputMode="tel" value={membro.tel} onChange={campoM("tel")} /></EditRow>
                     <EditRow icon={Cake} label="Nascimento" htmlFor="vm-nasc"><input id="vm-nasc" className="ed-in" type="date" max={hoje} value={membro.nasc} onChange={campoM("nasc")} /></EditRow>
                     <EditRow icon={RotateCcw} label="Novo convertido" labelId="vm-novo-l">
@@ -194,11 +203,12 @@ export default function Visitantes() {
                     <CamposConsentimento id="vm-cons" forma={membro.forma} em={membro.em} onForma={(f) => setMembro({ ...membro, forma: f })} onEm={(v) => setMembro({ ...membro, em: v })} />
                     {menorDeIdade(membro.nasc) && <CampoResponsavel id="vm-resp" valor={membro.resp} onChange={(v) => setMembro({ ...membro, resp: v })} />}
                   </div>
+                  {duplicado && <AvisoDuplicado d={duplicado} />}
                   <p className="mx-note"><Check className="i s20" aria-hidden="true" /><span>O consentimento de visitante não vale para membro: confirme com a pessoa antes de cadastrar.</span></p>
                 </div>
                 <div className="mx-f">
                   <button type="button" className="btn ghost" onClick={() => setMembro(null)}>Voltar</button>
-                  <button type="submit" className="btn pri" disabled={salvando}>{salvando ? "Cadastrando..." : "Cadastrar membro"}</button>
+                  <button type="submit" className="btn pri" disabled={salvando}>{salvando ? "Cadastrando..." : duplicado ? "É outra pessoa, cadastrar" : "Cadastrar"}</button>
                 </div>
               </>
             )}

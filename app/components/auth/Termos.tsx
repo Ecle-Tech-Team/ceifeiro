@@ -1,7 +1,7 @@
 // Termos de uso, política de privacidade e contrato de tratamento de dados (Configurações e cadastro).
 // Ao mudar o texto, suba TERMOS_VERSAO: a versão aceita fica gravada na igreja.
 // Revisão jurídica pendente (docs/LGPD.md, itens ⚖).
-export const TERMOS_VERSAO = "2026-12-29";
+export const TERMOS_VERSAO = "2026-12-31";
 
 // E-mail do encarregado de dados (DPO). Enquanto não houver, o contato é pelo suporte do sistema.
 const CONTATO = process.env.NEXT_PUBLIC_CONTATO_PRIVACIDADE;
@@ -16,7 +16,7 @@ export function TermosConteudo() {
 
       <h3>2. Dados tratados e para quê</h3>
       <p><b>Conta de usuário</b> (nome, e-mail, nascimento, cargo e senha guardada de forma irreversível): para dar acesso ao sistema, com base na execução do contrato.</p>
-      <p><b>Membros e visitantes</b> (nome, celular, nascimento, departamento, se é novo convertido ou cristão, igreja de origem): para a administração da igreja, como cadastro, aniversariantes, carteirinha e acompanhamento de visitantes. Como esses dados revelam convicção religiosa, são <b>dados sensíveis</b>: a igreja deve colher o consentimento de cada pessoa (e de um dos pais ou responsável, para menores de 12 anos) e registrá-lo no cadastro.</p>
+      <p><b>Membros e visitantes</b> (nome, celular, nascimento, departamento, vínculo com a igreja, batismo, cargo ministerial e situação no rol, se é novo convertido ou cristão, igreja de origem): para a administração da igreja, como cadastro, aniversariantes, carteirinha e acompanhamento de visitantes. Como esses dados revelam convicção religiosa, são <b>dados sensíveis</b>: a igreja deve colher o consentimento de cada pessoa (e de um dos pais ou responsável, para menores de 12 anos) e registrá-lo no cadastro.</p>
       <p><b>Contribuições</b> (valor, data, categoria e contribuinte): para a prestação de contas da igreja, recibos e informes anuais.</p>
       <p><b>Assinatura</b> (nome, e-mail e documento do responsável pela igreja): para a cobrança do plano.</p>
       <p>O sistema usa só o cookie de sessão, necessário para o login. Não há rastreadores nem publicidade, e os dados não são vendidos nem usados para outro fim.</p>

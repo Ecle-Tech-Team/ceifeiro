@@ -22,7 +22,7 @@ Este repositório é o **site**. A API fica em [`ceifeiro-api`](https://github.c
 
 | Área | O que dá para fazer |
 | --- | --- |
-| **Pessoas** | Membros, departamentos, ceifeiros, aniversariantes, carteirinha, cartas e importação por planilha |
+| **Pessoas** | Membros e congregados com batismo, cargo e situação no rol, departamentos, ceifeiros, aniversariantes, carteirinha, credencial de obreiro, cartas e importação por planilha |
 | **Visitantes** | Cadastro, contatos feitos e passagem para membro |
 | **Agenda** | Eventos, avisos, escalas dos cultos e visitas entre igrejas (Congregar) |
 | **Financeiro** | Entradas e saídas, recibo, orçamento, relatório e informe anual de contribuições |

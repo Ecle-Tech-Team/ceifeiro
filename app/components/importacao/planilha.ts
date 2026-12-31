@@ -171,6 +171,10 @@ export type LinhaMembro = {
   departamento: string;
   novo_convertido: string;
   codigo: string;
+  vinculo: string;
+  batismo: string;
+  cargo: string;
+  consagrado_em: string;
 };
 
 type Campo = Exclude<keyof LinhaMembro, 'linha'>;
@@ -178,7 +182,10 @@ type Campo = Exclude<keyof LinhaMembro, 'linha'>;
 export const COLUNAS: [Campo, string][] = [
   ['nome', 'Nome'], ['celular', 'Celular'], ['nascimento', 'Nascimento'],
   ['departamento', 'Departamento'], ['novo_convertido', 'Novo convertido'], ['codigo', 'Código'],
+  ['vinculo', 'Vínculo'], ['batismo', 'Batismo'], ['cargo', 'Cargo'], ['consagrado_em', 'Consagração'],
 ];
+
+const DATAS = new Set<Campo>(['nascimento', 'batismo', 'consagrado_em']);
 
 const chave = (t: unknown) => String(t ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
@@ -188,6 +195,10 @@ const APELIDOS: Record<Campo, string[]> = {
   nascimento: ['nascimento', 'data de nascimento', 'data nascimento', 'dt nascimento', 'nasc', 'aniversario', 'data de aniversario'],
   departamento: ['departamento', 'ministerio', 'depto', 'grupo'],
   novo_convertido: ['novo convertido', 'convertido', 'novo'],
+  vinculo: ['vinculo', 'tipo', 'tipo de membro', 'categoria'],
+  batismo: ['batismo', 'data do batismo', 'data de batismo', 'dt batismo', 'batizado em'],
+  cargo: ['cargo', 'cargo ministerial', 'cargo na igreja'],
+  consagrado_em: ['consagracao', 'consagrado em', 'data da consagracao', 'data de consagracao', 'ordenacao'],
   codigo: ['codigo', 'cod', 'cod membro', 'codigo do membro', 'matricula'],
 };
 
@@ -200,7 +211,7 @@ function campoDe(titulo: unknown): Campo | null {
 
 function textoCelula(valor: Celula | undefined, campo: Campo, base1904: boolean): string {
   if (typeof valor === 'number') {
-    if (campo === 'nascimento') return dataDaSerie(valor, base1904) ?? String(valor);
+    if (DATAS.has(campo)) return dataDaSerie(valor, base1904) ?? String(valor);
     return Number.isInteger(valor) ? valor.toFixed(0) : String(valor);
   }
   return String(valor ?? '').trim();
@@ -355,8 +366,8 @@ export function baixar(blob: Blob, nome: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-const LARGURAS = [34, 18, 14, 20, 16, 12];
-const TEXTO = [1, 2, 5]; // Celular, Nascimento e Código como texto
+const LARGURAS = [34, 18, 14, 20, 16, 12, 14, 14, 16, 14];
+const TEXTO = [1, 2, 5, 7, 9]; // celular, código e datas como texto
 
 export function baixarModelo() {
   baixar(gerarXlsx('Membros', COLUNAS.map(([, t]) => t), [], LARGURAS, TEXTO), 'modelo-membros-ceifeiro.xlsx');
@@ -366,6 +377,6 @@ const dataBr = (d: string) => (/^\d{4}-\d{2}-\d{2}$/.test(d) ? d.split('-').reve
 
 // Linhas que ficaram de fora, com o motivo na última coluna. Pode ser corrigida e importada de novo.
 export function baixarProblemas(linhas: (LinhaMembro & { motivo: string })[]) {
-  const corpo = linhas.map((l) => [...COLUNAS.map(([c]) => (c === 'nascimento' ? dataBr(l[c]) : l[c])), l.motivo]);
+  const corpo = linhas.map((l) => [...COLUNAS.map(([c]) => (DATAS.has(c) ? dataBr(l[c]) : l[c])), l.motivo]);
   baixar(gerarXlsx('Com problema', [...COLUNAS.map(([, t]) => t), 'Problema'], corpo, [...LARGURAS, 40], TEXTO), 'membros-com-problema.xlsx');
 }

@@ -7,7 +7,7 @@ import { pctDe } from '@/app/components/relatorio/fatias';
 import type { Igreja, Total } from './consolidado';
 
 type Coluna = { titulo: string; de: (i: Igreja) => bigint | number; total: (t: Total) => bigint | number; ver?: (v: bigint | number) => string };
-const n = (titulo: string, k: 'membros' | 'cadastros' | 'novos_convertidos' | 'no_app' | 'visitantes' | 'voltaram' | 'viraram_membros' | 'departamentos' | 'eventos' | 'visitas_feitas' | 'visitas_recebidas' | 'pedidos' | 'cartas'): Coluna => ({ titulo, de: (i) => i[k], total: (t) => t[k] });
+const n = (titulo: string, k: 'membros' | 'congregados' | 'cadastros' | 'novos_convertidos' | 'no_app' | 'visitantes' | 'voltaram' | 'viraram_membros' | 'departamentos' | 'eventos' | 'visitas_feitas' | 'visitas_recebidas' | 'pedidos' | 'cartas'): Coluna => ({ titulo, de: (i) => i[k], total: (t) => t[k] });
 const dinheiro = (v: bigint | number) => brl(BigInt(v));
 
 const VISOES: Record<string, (rede: Total) => Coluna[]> = {
@@ -17,7 +17,7 @@ const VISOES: Record<string, (rede: Total) => Coluna[]> = {
     { titulo: 'Resultado', de: (i) => cents(i.entradas) - cents(i.saidas), total: (t) => t.entradas - t.saidas, ver: dinheiro },
     { titulo: '% das entradas', de: (i) => pctDe(cents(i.entradas), rede.entradas), total: (t) => (t.entradas > 0n ? 100 : 0), ver: (v) => `${v}%` },
   ],
-  Pessoas: () => [n('Membros', 'membros'), n('Cadastros', 'cadastros'), n('Novos convertidos', 'novos_convertidos'), n('No app', 'no_app'), n('Visitantes', 'visitantes'), n('Voltaram', 'voltaram'), n('Viraram membros', 'viraram_membros')],
+  Pessoas: () => [n('Membros', 'membros'), n('Congregados', 'congregados'), n('Cadastros', 'cadastros'), n('Novos convertidos', 'novos_convertidos'), n('No app', 'no_app'), n('Visitantes', 'visitantes'), n('Voltaram', 'voltaram'), n('Viraram membros', 'viraram_membros')],
   Atividades: () => [n('Departamentos', 'departamentos'), n('Eventos', 'eventos'), n('Visitas feitas', 'visitas_feitas'), n('Visitas recebidas', 'visitas_recebidas'), n('Pedidos', 'pedidos'), n('Cartas', 'cartas')],
 };
 

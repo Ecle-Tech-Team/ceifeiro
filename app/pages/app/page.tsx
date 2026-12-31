@@ -11,7 +11,7 @@ import {
 import { fila } from '@/app/api/fila';
 import { Modal } from '@/app/components/ui/Modal';
 import { TermosConteudo } from '@/app/components/auth/Termos';
-import { CartaoFrente, CartaoVerso, DadosCarteirinha } from '@/app/components/carteirinha/Carteirinha';
+import { arquivoDoCartao, CartaoFrente, CartaoVerso, CredencialFrente, CredencialVerso, FolhaCartao, type DadosCarteirinha, type Documento } from '@/app/components/carteirinha/Carteirinha';
 import { DadosInformes, Contribuinte, InformeDoc } from '@/app/components/informe/Informe';
 import {
   appApi, Aviso, CATEGORIAS, Eu, EventoGrupo, GRAUS, Hino, HinoResumo, ItemIgreja, NOME_HINARIO, Parte, TIPOS, TONS, TipoParte,
@@ -92,7 +92,9 @@ export default function AppMembro() {
   const [grupo, setGrupo] = useState<Grupo | null>(null);
   const [hinGrupo, setHinGrupo] = useState<HinoResumo[] | null>(null);
   const [cat, setCat] = useState('Todas');
-  const [cart, setCart] = useState<DadosCarteirinha | null>(null);
+  const [cart, setCart] = useState<(DadosCarteirinha & { credencial?: boolean }) | null>(null);
+  const [docCartao, setDocCartao] = useState<Documento>('carteirinha');
+  const docDoCartao: Documento = cart?.credencial ? docCartao : 'carteirinha'; // perdeu o cargo: volta para a carteirinha
   const [lado, setLado] = useState<'frente' | 'verso'>('frente');
   const [informes, setInformes] = useState<Informes | null>(null);
   const [informeDoc, setInformeDoc] = useState<{ d: DadosInformes; c: Contribuinte } | null>(null);
@@ -765,16 +767,22 @@ export default function AppMembro() {
           <>
             <button type="button" className="ad-back" onClick={voltar}><ChevronLeft className="i s18" aria-hidden="true" />Voltar</button>
             <h1 className="mtitle">Minha carteirinha</h1>
-            <div className="seg" role="radiogroup" aria-label="Lado da carteirinha">
+            {cart?.credencial && (
+              <div className="seg" role="radiogroup" aria-label="Documento">
+                <label><input type="radio" name="ad-doc" checked={docCartao === 'carteirinha'} onChange={() => setDocCartao('carteirinha')} />Carteirinha</label>
+                <label><input type="radio" name="ad-doc" checked={docCartao === 'credencial'} onChange={() => setDocCartao('credencial')} />Credencial de obreiro</label>
+              </div>
+            )}
+            <div className="seg" role="radiogroup" aria-label="Lado do cartão">
               <label><input type="radio" name="ad-lado" checked={lado === 'frente'} onChange={() => setLado('frente')} />Frente</label>
               <label><input type="radio" name="ad-lado" checked={lado === 'verso'} onChange={() => setLado('verso')} />Verso</label>
             </div>
-            {cart ? <div className="ma-ct">{lado === 'frente' ? <CartaoFrente d={cart} /> : <CartaoVerso d={cart} validade={validade} />}</div> : <p className="ma-carreg">Carregando...</p>}
+            {cart ? <div className="ma-ct">{docDoCartao === 'credencial' ? (lado === 'frente' ? <CredencialFrente d={cart} /> : <CredencialVerso d={cart} validade={validade} />) : lado === 'frente' ? <CartaoFrente d={cart} /> : <CartaoVerso d={cart} validade={validade} />}</div> : <p className="ma-carreg">Carregando...</p>}
             <div className="vw">
               <div className="vw-r"><Calendar className="i" aria-hidden="true" /><div><small>Válida até</small><span className="vw-v">Dezembro de {new Date().getFullYear() + 1}</span></div></div>
               <div className="vw-r"><Building2 className="i" aria-hidden="true" /><div><small>Emitida por</small><span className="vw-v">Secretaria da {eu.igreja}</span></div></div>
             </div>
-            <button type="button" className="btn pri" disabled={!cart} onClick={() => cart && imprimir(`carteirinha-${cart.cod_membro}-${cart.nome}`)}><Download className="i s18" aria-hidden="true" />Baixar PDF</button>
+            <button type="button" className="btn pri" disabled={!cart} onClick={() => cart && imprimir(arquivoDoCartao(docDoCartao, cart))}><Download className="i s18" aria-hidden="true" />Baixar PDF</button>
             <p className="list-n" style={{ textAlign: 'center' }}>Algum dado errado? Fale com a secretaria da igreja.</p>
           </>
         )}
@@ -1038,11 +1046,7 @@ export default function AppMembro() {
       {typeof document !== 'undefined' && tela === 'carteirinha' && cart && createPortal(
         <div className="ct-print a4" aria-hidden="true">
           <style>{'@page{size:A4 portrait;margin:15mm}'}</style>
-          <div className="ct-folha">
-            <h1>Carteirinha · {cart.nome}</h1>
-            <p>Recorte pela linha tracejada e dobre ao meio na linha pontilhada, com a frente e o verso para fora.</p>
-            <div className="ct-par"><CartaoFrente d={cart} /><CartaoVerso d={cart} validade={validade} /></div>
-          </div>
+          <FolhaCartao doc={docDoCartao} d={cart} validade={validade} />
         </div>, document.body)}
       {typeof document !== 'undefined' && informeDoc && createPortal(
         <div className="ia-print" aria-hidden="true"><style>{'@page{size:A4 portrait;margin:0}'}</style><InformeDoc d={informeDoc.d} c={informeDoc.c} parcial={false} /></div>, document.body)}
