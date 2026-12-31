@@ -5,7 +5,7 @@ import { abasDaRede, caminho, consolidar, pontosDeAtencao, variacao } from '../a
 import { periodo } from '../app/components/relatorio/periodo.ts';
 import { gerarPlanilha } from '../app/components/importacao/planilha.ts';
 
-const NUMEROS = ['membros', 'novos_convertidos', 'sem_departamento', 'no_app', 'cadastros', 'cadastros_antes', 'visitantes', 'visitantes_antes', 'contatados', 'voltaram', 'viraram_membros', 'sem_contato',
+const NUMEROS = ['membros', 'congregados', 'novos_convertidos', 'sem_departamento', 'no_app', 'cadastros', 'cadastros_antes', 'visitantes', 'visitantes_antes', 'contatados', 'voltaram', 'viraram_membros', 'sem_contato',
   'departamentos', 'eventos', 'visitas_feitas', 'visitas_recebidas', 'pedidos', 'pedidos_entregues', 'pedidos_recusados', 'pedidos_parados', 'cartas', 'cartas_mudanca'];
 const igreja = (id, extra = {}) => ({
   id_igreja: id, nome: `Igreja ${id}`, matriz: id === 1, pastor: 'Ana', setor: null, bairro: 'Centro', cidade: 'São Paulo', ...Object.fromEntries(NUMEROS.map((k) => [k, 0])), membros: 10,

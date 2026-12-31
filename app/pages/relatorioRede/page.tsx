@@ -107,7 +107,7 @@ export default function RelatorioRede() {
               <div className={`rr${dados ? "" : " velho"}`} aria-busy={!dados}>
                 <div>
                   <div className="kpis seis">
-                    <div className="card kpi"><p className="kpi-l"><Users className="i" aria-hidden="true" />Membros hoje</p><p className="kpi-v">{num(t.membros)}</p><p className="kpi-s">{t.cadastros === 1 ? "1 cadastro" : `${num(t.cadastros)} cadastros`} no período</p></div>
+                    <div className="card kpi"><p className="kpi-l"><Users className="i" aria-hidden="true" />Membros hoje</p><p className="kpi-v">{num(t.membros)}</p><p className="kpi-s">{t.congregados > 0 && `${num(t.congregados)} ${t.congregados === 1 ? "é congregado" : "são congregados"} · `}{t.cadastros === 1 ? "1 cadastro" : `${num(t.cadastros)} cadastros`} no período</p></div>
                     <div className="card kpi"><p className="kpi-l"><UserPlus className="i" aria-hidden="true" />Visitantes</p><p className="kpi-v">{num(t.visitantes)}</p><p className="kpi-s">{comparar(t.visitantes, t.visitantes_antes, num)}</p></div>
                     <div className="card kpi"><p className="kpi-l"><UserCheck className="i" aria-hidden="true" />Viraram membros</p><p className="kpi-v">{num(t.viraram_membros)}</p><p className="kpi-s">{t.visitantes ? `${pctDe(t.viraram_membros, t.visitantes)}% dos visitantes` : "Nenhum visitante no período"}</p></div>
                     <div className="card kpi ent"><p className="kpi-l"><ArrowDownLeft className="i" aria-hidden="true" />Entradas</p><p className="kpi-v">{brl(t.entradas)}</p><p className="kpi-s">{comparar(t.entradas, t.entradas_antes, brl)}</p></div>

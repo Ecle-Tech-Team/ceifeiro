@@ -4,7 +4,7 @@ import type { Aba, CelulaXlsx } from '@/app/components/importacao/planilha';
 import { fatias, pctDe, type Fatia } from '../relatorio/fatias.ts';
 import { brl, cents } from '../../utils/money.ts';
 
-const NUMEROS = ['membros', 'novos_convertidos', 'sem_departamento', 'no_app', 'cadastros', 'cadastros_antes', 'visitantes', 'visitantes_antes', 'contatados', 'voltaram',
+const NUMEROS = ['membros', 'congregados', 'novos_convertidos', 'sem_departamento', 'no_app', 'cadastros', 'cadastros_antes', 'visitantes', 'visitantes_antes', 'contatados', 'voltaram',
   'viraram_membros', 'sem_contato', 'departamentos', 'eventos', 'visitas_feitas', 'visitas_recebidas', 'pedidos', 'pedidos_entregues', 'pedidos_recusados', 'pedidos_parados',
   'cartas', 'cartas_mudanca'] as const;
 const DINHEIRO = ['entradas', 'saidas', 'entradas_antes', 'saidas_antes'] as const;
@@ -93,16 +93,16 @@ export function abasDaRede({ periodo, igrejas }: DadosRede, inc: Record<Partes, 
   const aba = (nome: string, colunas: [string, number][], linhas: CelulaXlsx[][]) => abas.push({ nome, titulos: colunas.map(([c]) => c), larguras: colunas.map(([, w]) => w), linhas });
   if (inc.resumo) {
     aba('Resumo', [['Indicador', 30], [`${br(periodo.de)} a ${br(periodo.ate)}`, 26], [`${br(periodo.anterior.de)} a ${br(periodo.anterior.ate)}`, 26]], [
-      ['Igrejas', igrejas.length, ''], ['Membros hoje', t.membros, ''], ['Cadastros de membros', t.cadastros, t.cadastros_antes], ['Visitantes', t.visitantes, t.visitantes_antes],
+      ['Igrejas', igrejas.length, ''], ['Membros hoje', t.membros, ''], ['Entre eles, congregados', t.congregados, ''], ['Cadastros de membros', t.cadastros, t.cadastros_antes], ['Visitantes', t.visitantes, t.visitantes_antes],
       ['Visitantes que voltaram', t.voltaram, ''], ['Visitantes que viraram membros', t.viraram_membros, ''],
       ['Entradas', reais(t.entradas), reais(t.entradas_antes)], ['Saídas', reais(t.saidas), reais(t.saidas_antes)], ['Resultado', reais(t.entradas - t.saidas), reais(t.entradas_antes - t.saidas_antes)],
     ]);
   }
   if (inc.igrejas) {
-    aba('Igrejas', [['Igreja', 34], ['Tipo', 10], ['Pastor', 28], ['Cidade', 20], ['Entradas', 16], ['Saídas', 16], ['Resultado', 16], ['Entradas antes', 16], ['Saídas antes', 16], ['Membros', 10], ['Cadastros', 11],
+    aba('Igrejas', [['Igreja', 34], ['Tipo', 10], ['Pastor', 28], ['Cidade', 20], ['Entradas', 16], ['Saídas', 16], ['Resultado', 16], ['Entradas antes', 16], ['Saídas antes', 16], ['Membros', 10], ['Congregados', 13], ['Cadastros', 11],
       ['Novos convertidos', 18], ['Sem departamento', 18], ['No app', 9], ...FAIXAS.map(([, nome]) => [nome, 22] as [string, number]), ['Visitantes', 11], ['Tiveram contato', 16], ['Voltaram', 10], ['Viraram membros', 16],
       ['Departamentos', 15], ['Eventos', 10], ['Visitas feitas', 14], ['Visitas recebidas', 17], ['Pedidos', 10], ['Pedidos entregues', 17], ['Pedidos recusados', 17], ['Cartas', 9], ['Cartas de mudança', 18]],
-    igrejas.map((i) => [i.nome, i.matriz ? 'Matriz' : 'Filial', i.pastor ?? 'Sem pastor', i.cidade, reais(i.entradas), reais(i.saidas), reais(cents(i.entradas) - cents(i.saidas)), reais(i.entradas_antes), reais(i.saidas_antes), i.membros, i.cadastros,
+    igrejas.map((i) => [i.nome, i.matriz ? 'Matriz' : 'Filial', i.pastor ?? 'Sem pastor', i.cidade, reais(i.entradas), reais(i.saidas), reais(cents(i.entradas) - cents(i.saidas)), reais(i.entradas_antes), reais(i.saidas_antes), i.membros, i.congregados, i.cadastros,
       i.novos_convertidos, i.sem_departamento, i.no_app, ...FAIXAS.map(([k]) => i.faixas[k]), i.visitantes, i.contatados, i.voltaram, i.viraram_membros,
       i.departamentos, i.eventos, i.visitas_feitas, i.visitas_recebidas, i.pedidos, i.pedidos_entregues, i.pedidos_recusados, i.cartas, i.cartas_mudanca]));
   }

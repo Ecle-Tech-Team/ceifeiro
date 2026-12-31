@@ -142,7 +142,7 @@ export default function ImportarMembros({ open, onClose, onImportado }: { open: 
             {erroNota}
             <p className="mx-note">
               <Info className="i s20" aria-hidden="true" />
-              <span>Use as colunas do modelo: Nome, Celular, Nascimento, Departamento e Novo convertido. <button type="button" className="mx-lnk" onClick={baixarModelo}>Baixar modelo (.xlsx)</button></span>
+              <span>Use as colunas do modelo. Só Nome e Nascimento são obrigatórios; Vínculo, Batismo, Cargo e Consagração entram se você tiver. <button type="button" className="mx-lnk" onClick={baixarModelo}>Baixar modelo (.xlsx)</button></span>
             </p>
             <input ref={entrada} type="file" hidden accept=".xlsx,.csv,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" onChange={(e) => void escolher(e.target.files?.[0])} />
           </>
